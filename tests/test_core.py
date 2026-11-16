@@ -58,3 +58,45 @@ def test_location_allowed_matches_whole_words_only():
     assert not sources.location_allowed("Canada (Remote)", terms)
     assert not sources.location_allowed("Carlsbad", terms)
     assert not sources.location_allowed("Berlin", terms)
+
+
+def test_location_tier_puts_commutable_first_then_remote():
+    c = cfg(locations_ok=["california", "ca", "san francisco"], locations_priority=["san pedro", "long beach"])
+    assert sources.location_tier("San Pedro, CA", c) == 0
+    assert sources.location_tier("Remote - United States", c) == 1
+    # In California, allowed, but a six-hour drive: ranked below a remote role.
+    assert sources.location_tier("San Francisco, CA", c) == 2
+
+
+def test_locations_priority_does_not_widen_the_filter():
+    """Priority sorts; it must not admit a location that locations_ok excludes."""
+    c = cfg(locations_ok=[], locations_priority=["san pedro"])
+    assert sources.prefilter([J(source="greenhouse", location="San Pedro, CA", description="engineer onsite")], c) == []
+
+
+def test_adzuna_searches_a_location_when_one_is_set(monkeypatch):
+    """Without `where`, the query is '<title> remote' and a local job cannot come back."""
+    import httpx as _httpx
+    monkeypatch.setenv("ADZUNA_APP_ID", "id")
+    monkeypatch.setenv("ADZUNA_APP_KEY", "key")
+    seen = []
+
+    class FakeResp:
+        def json(self):
+            return {"results": []}
+
+    class FakeClient:
+        def get(self, url, params=None, **kw):
+            seen.append(params)
+            return FakeResp()
+
+    c = Config(search={"titles": ["ai engineer"]}, sources={"adzuna_where": "Los Angeles", "adzuna_distance_km": 40})
+    sources.adzuna(FakeClient(), c)
+    assert seen[0]["where"] == "Los Angeles"
+    assert seen[0]["distance"] == 40
+    assert seen[0]["what"] == "ai engineer"  # no forced " remote"
+
+    seen.clear()
+    sources.adzuna(FakeClient(), Config(search={"titles": ["ai engineer"]}))
+    assert "where" not in seen[0]
+    assert seen[0]["what"] == "ai engineer remote"

@@ -29,6 +29,11 @@ class Search(BaseModel):
     keywords: list[str] = Field(default_factory=list)
     remote_only: bool = True
     locations_ok: list[str] = Field(default_factory=lambda: ["worldwide", "anywhere", "global"])
+    # Places you would rather work than anywhere else — commuting distance, usually.
+    # These are a subset of locations_ok: they do not let anything extra through the
+    # filter, they only sort it to the top of `review`. A job in SF and a job you can
+    # drive to both pass; only one of them is a Tuesday you would enjoy.
+    locations_priority: list[str] = Field(default_factory=list)
     min_salary_usd: int | None = None
     min_score: int = 4
     blacklist_companies: list[str] = Field(default_factory=list)
@@ -46,6 +51,11 @@ class Sources(BaseModel):
     arbeitnow: bool = True
     adzuna: bool = False      # needs ADZUNA_APP_ID / ADZUNA_APP_KEY
     adzuna_country: str = "us"
+    # Where to search, e.g. "Los Angeles". Empty keeps the remote-only behaviour.
+    # Without this the query is hardcoded to "<title> remote", so a local job cannot
+    # come back however the rest of the config is set.
+    adzuna_where: str = ""
+    adzuna_distance_km: int = 40
     workingnomads: bool = True
     themuse: bool = True
     nodesk: bool = True
