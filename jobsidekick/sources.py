@@ -163,9 +163,20 @@ def adzuna(client: httpx.Client, cfg: Config) -> list[Job]:
     if not (app_id and app_key):
         raise RuntimeError("set ADZUNA_APP_ID and ADZUNA_APP_KEY (free at developer.adzuna.com)")
     out = []
+    where = cfg.sources.adzuna_where.strip()
     for q in cfg.search.titles[:5]:
-        r = client.get(f"https://api.adzuna.com/v1/api/jobs/{cfg.sources.adzuna_country}/search/1", params={
-            "app_id": app_id, "app_key": app_key, "what": f"{q} remote", "results_per_page": 50, "content-type": "application/json"})
+        # With a location, search there and let Adzuna's own radius do the work. Without
+        # one, keep the old "<title> remote" query: Adzuna has no remote flag, so the
+        # word in the query string is the only filter available.
+        params = {
+            "app_id": app_id, "app_key": app_key, "results_per_page": 50,
+            "content-type": "application/json",
+            "what": q if where else f"{q} remote",
+        }
+        if where:
+            params["where"] = where
+            params["distance"] = cfg.sources.adzuna_distance_km
+        r = client.get(f"https://api.adzuna.com/v1/api/jobs/{cfg.sources.adzuna_country}/search/1", params=params)
         for j in r.json().get("results", []):
             out.append(Job(
                 id=f"adzuna:{j['id']}", source="adzuna", title=j["title"], company=(j.get("company") or {}).get("display_name", ""),
@@ -288,6 +299,20 @@ def location_allowed(location: str, terms: list[str]) -> bool:
         return False
     loc = location.lower()
     return any(re.search(rf"(?<![a-z]){re.escape(t.lower())}(?![a-z])", loc) for t in terms)
+
+
+def location_tier(location: str, cfg: Config) -> int:
+    """Sort key for where a job is: 0 commutable, 1 remote, 2 everything else it let through.
+
+    Remote sits above the rest of the allowed list rather than below it: working from
+    San Pedro beats a job in San Francisco, which is in California and six hours away.
+    """
+    s = cfg.search
+    if location_allowed(location, s.locations_priority):
+        return 0
+    if "remote" in (location or "").lower():
+        return 1
+    return 2
 
 
 def prefilter(jobs: list[Job], cfg: Config) -> list[Job]:

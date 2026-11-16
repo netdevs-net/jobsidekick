@@ -468,10 +468,19 @@ def stats() -> None:
 @app.command()
 def review() -> None:
     """List jobs that are ready, best first, with how each one takes applications."""
-    t = Table("score", "title", "company", "how", "source", "why")
-    for r in db.by_status("ready"):
+    cfg = C.load()
+    # Location beats score. A 4 you can drive to is worth more than a 5 that needs a
+    # move, and sorting by score alone buries the local ones among the remote listings.
+    tiers = {0: "local", 1: "remote", 2: "other"}
+    rows = sorted(
+        db.by_status("ready"),
+        key=lambda r: (sources.location_tier(r["location"] or "", cfg), -(r["score"] or 0)),
+    )
+    t = Table("score", "where", "title", "company", "how", "source", "why")
+    for r in rows:
         how = r["method"] + (f" ({r['email']})" if r["email"] else "") + (" +resume" if r["resume_path"] else "")
-        t.add_row(str(r["score"]), r["title"][:42], r["company"][:22], how, r["source"], (r["reasons"] or "")[:60])
+        tier = tiers[sources.location_tier(r["location"] or "", cfg)]
+        t.add_row(str(r["score"]), tier, r["title"][:42], r["company"][:22], how, r["source"], (r["reasons"] or "")[:50])
     console.print(t)
 
 
