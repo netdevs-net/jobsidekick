@@ -277,6 +277,19 @@ def fetch_all(cfg: Config, log=print) -> list[Job]:
     return jobs
 
 
+def location_allowed(location: str, terms: list[str]) -> bool:
+    """True when the posting's location matches one of `search.locations_ok`.
+
+    Whole-word matching, not substring: "ca" has to be the state in "San Pedro, CA"
+    and must not fire on "Canada" or "Carlsbad". Lets somewhere you would actually
+    commute to through the remote-only gate without opening it to everywhere.
+    """
+    if not terms:
+        return False
+    loc = location.lower()
+    return any(re.search(rf"(?<![a-z]){re.escape(t.lower())}(?![a-z])", loc) for t in terms)
+
+
 def prefilter(jobs: list[Job], cfg: Config) -> list[Job]:
     """Cheap keyword gate so we only pay for LLM scoring on plausible jobs."""
     s, out = cfg.search, []
@@ -286,7 +299,12 @@ def prefilter(jobs: list[Job], cfg: Config) -> list[Job]:
             continue
         if any(b.lower() in j.company.lower() for b in s.blacklist_companies):
             continue
-        if s.remote_only and "remote" not in f"{j.location} {hay[:600]}".lower() and j.source not in REMOTE_ONLY_SOURCES:
+        if (
+            s.remote_only
+            and "remote" not in f"{j.location} {hay[:600]}".lower()
+            and j.source not in REMOTE_ONLY_SOURCES
+            and not location_allowed(j.location, s.locations_ok)
+        ):
             continue
         # the role itself must match: title only (HN posts have no clean title, so use the opening of the post)
         head = (j.description[:300] if j.source == "hn" else j.title).lower()
