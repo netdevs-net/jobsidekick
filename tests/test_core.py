@@ -41,3 +41,20 @@ def test_wwr_parser():
     client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, text=rss)))
     (job,) = sources.wwr(client)
     assert (job.company, job.title, job.location) == ("Acme", "Python Dev", "Worldwide")
+
+
+def test_prefilter_keeps_onsite_in_allowed_location():
+    """remote_only is about not relocating, so somewhere commutable still counts."""
+    c = cfg(locations_ok=["california", "ca", "los angeles"])
+    jobs = [J(source="greenhouse", location="San Pedro, CA", description="engineer in office")]
+    assert sources.prefilter(jobs, c) == jobs
+
+
+def test_location_allowed_matches_whole_words_only():
+    terms = ["ca", "los angeles"]
+    assert sources.location_allowed("San Pedro, CA", terms)
+    assert sources.location_allowed("Los Angeles, United States", terms)
+    # "ca" must not fire inside another word, or every Canadian posting arrives as local.
+    assert not sources.location_allowed("Canada (Remote)", terms)
+    assert not sources.location_allowed("Carlsbad", terms)
+    assert not sources.location_allowed("Berlin", terms)
