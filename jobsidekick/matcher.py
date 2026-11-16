@@ -11,15 +11,19 @@ from .llm import complete, extract_json as _json
 
 def score(job: db.Job | dict, cfg: Config, cv: str, profile: dict) -> dict:
     prefs = cfg.search.model_dump()
-    prompt = f"""You screen job postings for a candidate. Be strict and honest.
+    # Everything above the job is identical for every posting in a run, so it is sent as
+    # one cached block: scoring a 400-job queue used to resend the whole CV 400 times.
+    # sort_keys because an unsorted dict can reorder between calls, and one reordered key
+    # is a different prefix and a cache miss.
+    cache_prefix = f"""You screen job postings for a candidate. Be strict and honest.
 
 CANDIDATE CV:
 {cv[:8000]}
 
 CANDIDATE PREFERENCES:
-{json.dumps(prefs)}
-Work authorization / location: {json.dumps(profile.get('location', {}))}
-
+{json.dumps(prefs, sort_keys=True)}
+Work authorization / location: {json.dumps(profile.get('location', {}), sort_keys=True)}"""
+    prompt = f"""
 JOB:
 Title: {job['title']}
 Company: {job['company']}
@@ -36,7 +40,7 @@ Reply with JSON only:
   "required_years": int or null (minimum years of experience the posting asks for),
   "requirements": [{{"req": str, "importance": 1-3, "status": "met" | "partial" | "missing"}}],
   "gaps": [short skill or experience names the CV lacks and the posting wants]}}"""
-    d = _json(complete(cfg, "match", prompt))
+    d = _json(complete(cfg, "match", prompt, cache_prefix=cache_prefix))
     if "score" not in d:  # never silently turn a failed call into a "1"
         raise RuntimeError("unparseable model reply")
     sc, reasons = int(d.get("score", 1)), f"{d.get('reasons', '')} {d.get('red_flags', '')}".strip()
