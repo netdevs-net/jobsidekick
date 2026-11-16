@@ -100,3 +100,56 @@ def test_adzuna_searches_a_location_when_one_is_set(monkeypatch):
     sources.adzuna(FakeClient(), Config(search={"titles": ["ai engineer"]}))
     assert "where" not in seen[0]
     assert seen[0]["what"] == "ai engineer remote"
+
+
+def _capture_anthropic(monkeypatch):
+    """Capture what complete() would send to the Anthropic SDK."""
+    from jobsidekick import llm
+    sent = []
+
+    class FakeMessages:
+        def create(self, **kw):
+            sent.append(kw)
+            class B:
+                type, text = "text", '{"score": 4}'
+            class R:
+                content, stop_reason = [B()], "end_turn"
+            return R()
+
+    class FakeClient:
+        messages = FakeMessages()
+
+    monkeypatch.setattr(llm, "_anthropic_client", lambda: FakeClient())
+    return sent
+
+
+def test_complete_marks_the_cache_prefix(monkeypatch):
+    from jobsidekick import llm
+    sent = _capture_anthropic(monkeypatch)
+    llm.complete(Config(), "match", "JOB: ...", cache_prefix="CV AND PREFS")
+    blocks = sent[0]["messages"][0]["content"]
+    assert blocks[0]["text"] == "CV AND PREFS"
+    assert blocks[0]["cache_control"] == {"type": "ephemeral"}
+    assert blocks[1]["text"] == "JOB: ..."
+    assert "cache_control" not in blocks[1]  # the volatile part must stay uncached
+
+
+def test_complete_without_a_prefix_is_unchanged(monkeypatch):
+    from jobsidekick import llm
+    sent = _capture_anthropic(monkeypatch)
+    llm.complete(Config(), "match", "hello")
+    assert sent[0]["messages"][0]["content"] == "hello"
+
+
+def test_scoring_prefix_is_byte_identical_across_jobs(monkeypatch):
+    """A cache hit is a prefix match: one differing byte between jobs and it never hits."""
+    from jobsidekick import llm, matcher
+    sent = _capture_anthropic(monkeypatch)
+    c, profile = cfg(), {"location": {"city": "San Pedro"}, "work": {"years_experience": 20}}
+    for jid, title in (("a", "AI Engineer"), ("b", "Backend Engineer")):
+        matcher.score(dict(J(id=jid, title=title)._asdict()) if hasattr(J(), "_asdict")
+                      else {"title": title, "company": "Acme", "location": "Remote",
+                            "salary": "", "description": "python"}, c, "MY CV TEXT", profile)
+    first, second = sent[0]["messages"][0]["content"], sent[1]["messages"][0]["content"]
+    assert first[0]["text"] == second[0]["text"]      # prefix identical -> cacheable
+    assert first[1]["text"] != second[1]["text"]      # job differs -> after the breakpoint
