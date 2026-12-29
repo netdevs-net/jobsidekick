@@ -205,7 +205,7 @@ async function openJob(id) {
   const sts = S.stats.statuses.map(s => `<option ${s === j.status ? 'selected' : ''}>${s}</option>`).join('');
   $('#drawer').innerHTML = `<div class="scrim" data-close></div><aside class="drawer"><button class="xbtn" data-close>${ic('x')}</button>${avatar(j.company || j.title)}
   <h2>${esc(j.title)}</h2><div class="sub">${esc(j.company)} · ${esc((j.location || '').slice(0, 60))} ${j.salary ? '· ' + esc(j.salary) : ''}</div>
-  <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${howPill(j)}${stPill(j.status)}<span class="pill gray">${esc(j.source)}</span>${j.email ? `<span class="pill blue">${esc(j.email)}</span>` : ''}</div>
+  <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${howPill(j)}${stPill(j.status)}<span class="pill gray">${esc(j.source)}</span>${j.cv ? `<span class="pill gray">CV: ${esc(j.cv)}</span>` : ''}${j.email ? `<span class="pill blue">${esc(j.email)}</span>` : ''}</div>
   <div class="blk"><h5>Fit score</h5>${scoreBar(j.score)}<p style="margin:8px 0 0;color:var(--ink2)">${esc(j.reasons || 'Not scored yet. Use “Score new jobs” from ⌘K.')}</p></div>
   ${gaps.length ? `<div class="blk"><h5>Skills they want that your CV lacks</h5><div class="chips">${gaps.map(g => `<span class="chip">${esc(g)}</span>`).join('')}</div></div>` : ''}
   ${j.notes ? `<div class="blk"><h5>Notes</h5>${esc(j.notes)}</div>` : ''}

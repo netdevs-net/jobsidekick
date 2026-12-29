@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 
-from .config import ROOT, Config
+from .config import CV_CHARS, ROOT, Config
 from .llm import complete, extract_json
 
 PROMPT = """Read this CV and reply with JSON only, to set up a job-search tool for this person:
@@ -22,7 +22,7 @@ CV:
 
 
 def extract(cv: str, cfg: Config) -> dict:
-    d = extract_json(complete(cfg, "write", PROMPT.format(cv=cv[:9000]), max_tokens=3000))
+    d = extract_json(complete(cfg, "write", PROMPT.format(cv=cv[:CV_CHARS]), max_tokens=3000))
     if not d.get("basics"):
         raise RuntimeError("could not read the CV (is it a scanned image?)")
     return d

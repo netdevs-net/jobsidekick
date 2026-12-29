@@ -36,6 +36,7 @@ Or everything unattended except applying: `uv run sidekick daily`, and `uv run s
 | `scan` / `match` / `draft` / `resume` | The pipeline |
 | `add URL...` | Add a job you found by its link; scored like any other |
 | `add-company NAME-OR-URL` | Watch a company's Greenhouse/Lever/Ashby board (found automatically) |
+| `cv [JOB NAME]` | List your CV versions, or change which one a job uses |
 | `review` | Ready jobs, with apply method (form / email / login) |
 | `plan [JOB]` | Preview exactly what would be typed into a Greenhouse form; answer what it can't |
 | `answers [Q A]` | List / save answers to screening questions, reused on every future form |
@@ -59,6 +60,9 @@ Or everything unattended except applying: `uv run sidekick daily`, and `uv run s
 - Cards, list view, pipeline board, "apply by hand" queue, funnel and skill-gap insights, saved answers, and an activity timeline (day / week / month / year).
 - Click a job for its score reasons, gaps, tailored resume, cover letter and the posting.
 - It cannot submit applications or send email: **Apply** shows the terminal commands, where you confirm each Submit. It binds to 127.0.0.1 and rejects cross-site requests.
+
+## Several versions of your CV
+Keep a different CV for different kinds of work? List them under `cvs` in `config.yaml` (see `config.example.yaml`), each with a name, a PDF and a line on what it is for. `match` reads the job's description, chooses the version that fits its responsibilities, and scores against that one. The cover letter, tailored resume, form answers and attachment for that job all use it. `review` shows the choice, and `sidekick cv JOB NAME` changes it.
 
 ## Funded startups (they tend to hire soon)
 `uv run sidekick funded` reads funding news (TechCrunch, Crunchbase News, Tech.eu, Sifted, Inc42, Tech in Asia, BetaKit), keeps real company raises that fit your search, checks whether the company has a public job board (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee, Personio, Breezy, Workday), and notes any contact address the company publishes on its own site (robots.txt respected). They appear in the web app under **Funded startups**.

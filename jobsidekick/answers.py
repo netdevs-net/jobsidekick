@@ -7,7 +7,7 @@ import re
 import time
 
 from . import db
-from .config import Config
+from .config import CV_CHARS, Config
 from .llm import complete
 
 # Never auto-filled, whatever the form asks (FormFilla-style gating)
@@ -99,7 +99,7 @@ QUESTION: {question}
 JOB: {job.get('title')} at {job.get('company')}
 PROFILE: {json.dumps(profile)}
 CV:
-{cv[:7000]}"""
+{cv[:CV_CHARS]}"""
     out = complete(cfg, "match", prompt, max_tokens=800).strip()
     if not out or "NEEDS_HUMAN" in out:
         return None

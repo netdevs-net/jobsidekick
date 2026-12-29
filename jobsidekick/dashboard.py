@@ -13,7 +13,7 @@ from . import config as C
 from .runner import ACTIONS, RUNNER
 
 STATUSES = ["new", "matched", "ready", "drafted", "applied", "interview", "offer", "rejected", "manual", "skipped", "closed", "failed"]
-LIST_COLS = "id,source,title,company,location,salary,score,status,method,email,url,apply_url,reasons,gaps,notes,created,updated,resume_path,CAST(COALESCE(picked,0) AS INTEGER) AS picked,cover_letter IS NOT NULL AS has_cover"
+LIST_COLS = "id,source,title,company,location,salary,score,status,method,email,url,apply_url,reasons,gaps,notes,created,updated,resume_path,cv,CAST(COALESCE(picked,0) AS INTEGER) AS picked,cover_letter IS NOT NULL AS has_cover"
 UI = Path(__file__).parent / "ui"
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml"}
 
