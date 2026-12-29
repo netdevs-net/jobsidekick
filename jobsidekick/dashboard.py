@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -61,11 +62,33 @@ class Handler(BaseHTTPRequestHandler):
     def _body(self) -> dict:
         return json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}")
 
+    def _is_remote(self) -> bool:
+        """Did this come through a proxy such as `tailscale serve`, or under a name that is not this machine's own?"""
+        host = re.sub(r":\d+$", "", self.headers.get("Host", ""))
+        proxied = any(k.lower().startswith(("x-forwarded-", "tailscale-")) for k in self.headers)
+        return proxied or host not in ("127.0.0.1", "localhost")
+
+    def _allowed(self) -> bool:
+        """Local requests are fine. Remote ones need Tailscale to vouch that they come from the owner; with no owner set, all are refused."""
+        if not self._is_remote():
+            return True
+        owner = os.getenv("JOBSIDEKICK_TAILSCALE_USER", "").strip().lower()
+        logins = self.headers.get_all("Tailscale-User-Login") or []
+        return bool(owner) and [x.strip().lower() for x in logins] == [owner]
+
+    def _same_site(self) -> bool:
+        origin = self.headers.get("Origin", "")
+        if not origin or re.match(r"^http://(127\.0\.0\.1|localhost)(:\d+)?$", origin):
+            return True
+        return self._is_remote() and origin == f"https://{self.headers.get('Host', '')}"
+
     @staticmethod
     def _jid(s: str) -> str:
         return s.replace("%3A", ":")
 
     def do_GET(self):
+        if not self._allowed():
+            return self._json({"error": "forbidden"}, 403)
         u = urlparse(self.path)
         path, q = u.path, parse_qs(u.query)
         if path == "/":
@@ -116,8 +139,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         # A web page on another site must not be able to change your tracker or start jobs: require our header and a local Origin.
-        origin = self.headers.get("Origin", "")
-        if self.headers.get("X-Sidekick") != "1" or (origin and not re.match(r"^http://(127\.0\.0\.1|localhost)(:\d+)?$", origin)):
+        if not self._allowed() or self.headers.get("X-Sidekick") != "1" or not self._same_site():
             return self._json({"error": "forbidden"}, 403)
         path, body = urlparse(self.path).path, self._body()
         if path == "/api/run":

@@ -61,6 +61,9 @@ Or everything unattended except applying: `uv run sidekick daily`, and `uv run s
 - Click a job for its score reasons, gaps, tailored resume, cover letter and the posting.
 - It cannot submit applications or send email: **Apply** shows the terminal commands, where you confirm each Submit. It binds to 127.0.0.1 and rejects cross-site requests.
 
+### Open it from your other devices
+The dashboard has no password, so it refuses anything that does not come from the same machine. To reach one running on a server through Tailscale, set `JOBSIDEKICK_TAILSCALE_USER` in `.env` to your own Tailscale login, restart it, then run `tailscale serve --bg --https=8443 http://127.0.0.1:8765`. Other people and tagged devices on your tailnet are refused. Do not use `tailscale funnel`, which is public.
+
 ## Several versions of your CV
 Keep a different CV for different kinds of work? List them under `cvs` in `config.yaml` (see `config.example.yaml`), each with a name, a PDF and a line on what it is for. `match` reads the job's description, chooses the version that fits its responsibilities, and scores against that one. The cover letter, tailored resume, form answers and attachment for that job all use it. `review` shows the choice, and `sidekick cv JOB NAME` changes it.
 
