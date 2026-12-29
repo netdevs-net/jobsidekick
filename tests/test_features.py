@@ -514,3 +514,31 @@ def test_text_zero_is_not_picked(tmp_path, monkeypatch):
     assert [r["id"] for r in db.only_picked(db.by_status("ready"))] == ["a:2"]
     db.update("a:2", picked=0)
     assert len(db.only_picked(db.by_status("ready"))) == 2  # nothing picked: whole queue
+
+
+def test_claude_calls_leave_room_for_thinking(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    from jobsidekick import llm
+    from jobsidekick.config import Config
+
+    sent = []
+    reply = NS(content=[NS(type="thinking", thinking=""), NS(type="text", text="ok")], stop_reason="end_turn")
+    client = NS(messages=NS(create=lambda **k: sent.append(k["max_tokens"]) or reply))
+    monkeypatch.setattr(llm, "_anthropic_client", lambda: client)
+    assert llm.complete(Config(), "match", "hi", max_tokens=600) == "ok"
+    llm.complete(Config(), "match", "hi", max_tokens=20000)
+    assert sent == [llm.CLAUDE_MIN_MAX_TOKENS, 20000]  # small caps are raised, larger ones kept
+
+
+def test_hourly_minimum_reaches_the_score_prompt(monkeypatch):
+    from jobsidekick import matcher
+    from jobsidekick.config import Config
+
+    prompts = []
+    monkeypatch.setattr(matcher, "complete", lambda cfg, role, prompt, **k: prompts.append(prompt) or '{"score":4}')
+    job = {"title": "t", "company": "c", "location": "", "salary": "", "description": "d"}
+    matcher.score(job, Config(), "cv", {})
+    matcher.score(job, Config(search={"min_hourly_usd": 50}), "cv", {})
+    assert "Pay: compare" not in prompts[0]
+    assert '"min_hourly_usd": 50' in prompts[1] and "Pay: compare" in prompts[1]

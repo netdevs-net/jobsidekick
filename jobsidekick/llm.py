@@ -16,6 +16,9 @@ OPENAI_LIKE = {
     "ollama": ("http://localhost:11434/v1", ""),
     "custom": ("", ""),
 }
+# Claude's thinking counts toward max_tokens, so a cap sized for a short answer can leave no room for the reply.
+# This is only a ceiling (you pay for tokens used), and is low enough not to need streaming.
+CLAUDE_MIN_MAX_TOKENS = 16000
 _anthropic = None
 
 
@@ -45,7 +48,7 @@ def complete(cfg: Config, role: str, prompt: str, max_tokens: int = 3000) -> str
     model = getattr(cfg.models, role)
     prov = cfg.llm.provider
     if prov == "anthropic":
-        r = _anthropic_client().messages.create(model=model, max_tokens=max_tokens, messages=[{"role": "user", "content": prompt}])
+        r = _anthropic_client().messages.create(model=model, max_tokens=max(max_tokens, CLAUDE_MIN_MAX_TOKENS), messages=[{"role": "user", "content": prompt}])
         # newer models may lead with a thinking block, so join only the text blocks
         text = "".join(b.text for b in r.content if b.type == "text")
         if not text:

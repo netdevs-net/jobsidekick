@@ -10,6 +10,8 @@ search:
   min_score: 4          # AI fit score 1-5; only jobs >= this get a cover letter and an application
   max_years_gap: 2      # skip jobs asking for more than (your years of experience + this)
   blacklist_companies: []
+  # min_salary_usd: 100000   # yearly minimum; the AI score takes it into account, jobs are not filtered out by it
+  # min_hourly_usd: 50       # the same for contract or hourly jobs
 
 sources:
   starter_companies: true   # ~40 verified company boards (Greenhouse/Lever/Ashby); add more with `sidekick add-company`

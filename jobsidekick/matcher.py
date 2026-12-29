@@ -11,13 +11,15 @@ from .llm import complete, extract_json as _json
 
 def score(job: db.Job | dict, cfg: Config, cv: str, profile: dict) -> dict:
     prefs = cfg.search.model_dump()
+    hourly = ("\nPay: compare contract or hourly jobs with min_hourly_usd, and yearly salaries with min_salary_usd (if set)."
+              if cfg.search.min_hourly_usd is not None else "")
     prompt = f"""You screen job postings for a candidate. Be strict and honest.
 
 CANDIDATE CV:
 {cv[:8000]}
 
 CANDIDATE PREFERENCES:
-{json.dumps(prefs)}
+{json.dumps(prefs)}{hourly}
 Work authorization / location: {json.dumps(profile.get('location', {}))}
 
 JOB:
