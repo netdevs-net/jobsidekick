@@ -1,5 +1,10 @@
 # Copy to config.yaml and edit.
 cv_path: profile/cv.pdf
+# Several versions of your CV? List them and the best one is chosen for each job from its description.
+# This replaces cv_path. The first is the default. PDFs only. Change one job's CV with `sidekick cv JOB NAME`.
+# cvs:
+#   - {name: backend, path: profile/cv-backend.pdf, use_for: "APIs, data and platform work"}
+#   - {name: manager, path: profile/cv-manager.pdf, use_for: "hiring, coaching and running a team"}
 profile_path: profile/profile.yaml
 
 search:

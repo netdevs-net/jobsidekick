@@ -8,7 +8,7 @@ from . import config as C
 from . import db, stats
 
 mcp = MCPServer("jobsidekick")
-SLIM = ("id", "title", "company", "source", "location", "salary", "score", "status", "method", "email", "url", "reasons", "notes")
+SLIM = ("id", "title", "company", "source", "location", "salary", "score", "status", "method", "email", "url", "reasons", "notes", "cv")
 STATUSES = {"new", "matched", "ready", "drafted", "applied", "interview", "offer", "rejected", "manual", "skipped", "closed"}
 
 
