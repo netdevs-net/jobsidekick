@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, Field, model_validator
@@ -24,6 +25,9 @@ class Models(BaseModel):
     browser: str = "claude-sonnet-5-5"
 
 
+Level = Literal["junior", "mid", "unlevelled", "senior", "lead", "manager", "staff", "executive"]
+
+
 class Search(BaseModel):
     titles: list[str] = Field(default_factory=list)
     exclude_title_words: list[str] = Field(default_factory=list)
@@ -39,6 +43,12 @@ class Search(BaseModel):
     min_score: int = 4
     blacklist_companies: list[str] = Field(default_factory=list)
     max_years_gap: int = 2  # skip jobs asking for more than (your years + this)
+    # "Senior" at a 5,000-person company is a higher bar than at a 100-person one. List the
+    # levels you want at each size; a job outside them scores 2 at most. Empty turns it off.
+    levels_small: list[Level] = Field(default_factory=list)  # up to about 500 people
+    levels_large: list[Level] = Field(default_factory=list)  # more than that
+    large_companies: list[str] = Field(default_factory=list)  # always count these as large
+    small_companies: list[str] = Field(default_factory=list)  # always count these as small
 
 
 class Sources(BaseModel):
