@@ -164,12 +164,13 @@ class Handler(BaseHTTPRequestHandler):
             text = str(body.get("text") or "").replace("\r\n", "\n").strip()
             if not text or len(text) > 20_000:
                 return self._json({"error": "The letter is empty." if not text else "The letter is too long."}, 400)
-            rows = _rows("SELECT cover_letter FROM jobs WHERE id=?", (self._jid(m[1]),))
+            rows = _rows("SELECT cover_letter, status FROM jobs WHERE id=?", (self._jid(m[1]),))
             if not rows:
                 return self._json({"error": "That job is no longer in your list."}, 404)
-            if body.get("was") != rows[0]["cover_letter"]:  # edited in another tab, or redrafted, since this page loaded it
+            if (body.get("was") or "") != (rows[0]["cover_letter"] or ""):  # edited in another tab, or redrafted, since this page loaded it
                 return self._json({"error": "This letter was changed somewhere else. Copy your edits, then reopen the job."}, 409)
-            db.update(self._jid(m[1]), cover_letter=text)
+            ready = {"status": "ready"} if rows[0]["status"] == "matched" else {}  # same step as `draft`: it now has a letter
+            db.update(self._jid(m[1]), cover_letter=text, **ready)
             return self._json({"ok": True, "text": text})
         m = re.fullmatch(r"/api/job/([^/]+)/status", path)
         if m:

@@ -45,3 +45,9 @@ def test_unknown_job_and_other_sites(api):
     assert api({"text": "Mine", "was": "Dear team"}, jid="nope").status_code == 404
     assert api({"text": "Mine", "was": "Dear team"}, hdr={}).status_code == 403
     assert job()["cover_letter"] == "Dear team"
+
+
+def test_writing_the_first_letter_makes_a_matched_job_ready(api):
+    db.update("a:1", cover_letter=None, status="matched")
+    assert api({"text": "Mine", "was": ""}).status_code == 200
+    assert job()["cover_letter"] == "Mine" and job()["status"] == "ready"

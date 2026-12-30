@@ -209,16 +209,14 @@ async function openJob(id) {
   <div class="blk"><h5>Fit score</h5>${scoreBar(j.score)}<p style="margin:8px 0 0;color:var(--ink2)">${esc(j.reasons || 'Not scored yet. Use “Score new jobs” from ⌘K.')}</p></div>
   ${gaps.length ? `<div class="blk"><h5>Skills they want that your CV lacks</h5><div class="chips">${gaps.map(g => `<span class="chip">${esc(g)}</span>`).join('')}</div></div>` : ''}
   ${j.notes ? `<div class="blk"><h5>Notes</h5>${esc(j.notes)}</div>` : ''}
-  <div class="blk"><h5>Actions</h5><div class="btns"><a class="btn small" href="${esc(j.url)}" target="_blank" rel="noopener" style="text-decoration:none">${ic('ext')} Open posting</a>
+  <div class="blk"><h5>Actions</h5><div class="btns"><button class="btn small primary" data-act="editletter">${ic('file')} ${j.cover_letter ? 'Edit' : 'Write'} cover letter</button><a class="btn small" href="${esc(j.url)}" target="_blank" rel="noopener" style="text-decoration:none">${ic('ext')} Open posting</a>
     ${j.resume_path ? `<a class="btn small" href="/resume/${encodeURIComponent(j.id)}" target="_blank" style="text-decoration:none">${ic('file')} Tailored resume</a>` : ''}
-    <button class="btn small" data-pick="${esc(j.id)}" data-keep>${ic('check')} ${j.picked ? 'Unpick' : 'Pick to apply'}</button>
-    ${j.cover_letter ? `<button class="btn small" data-copyletter>${ic('copy')} Copy cover letter</button>` : ''}</div></div>
+    <button class="btn small" data-pick="${esc(j.id)}" data-keep>${ic('check')} ${j.picked ? 'Unpick' : 'Pick to apply'}</button></div></div>
+  <div class="blk"><h5><label for="letter">Cover letter</label></h5><textarea id="letter" rows="16" spellcheck="true" placeholder="No letter yet. Write your own here, or use “Write cover letters” from ⌘K."></textarea>
+    <div class="letterbar"><button class="btn small primary" data-act="saveletter" disabled>Save</button><button class="btn small" data-act="undoletter" disabled>Undo changes</button><button class="btn small" data-copyletter>${ic('copy')} Copy</button><span id="letterinfo" role="status"></span></div></div>
   <div class="blk"><h5>Status</h5><select class="in" data-status="${esc(j.id)}">${sts}</select></div>
-  ${j.cover_letter ? `<div class="blk"><h5><label for="letter">Cover letter</label></h5><textarea id="letter" rows="16" spellcheck="true"></textarea>
-    <div class="letterbar"><button class="btn small primary" data-act="saveletter" disabled>Save</button><button class="btn small" data-act="undoletter" disabled>Undo changes</button><span id="letterinfo" role="status"></span></div></div>` : ''}
   <div class="blk"><h5>Posting</h5><pre>${esc((j.description || '').slice(0, 3500))}</pre></div></aside>`;
-  S.letter = j.cover_letter ? { id: j.id, saved: j.cover_letter } : null;
-  if (S.letter) { $('#letter').value = j.cover_letter; letterState(); }
+  S.letter = { id: j.id, saved: j.cover_letter || '' }; $('#letter').value = S.letter.saved; letterState();
 }
 const letterDirty = () => !!(S.letter && $('#letter') && $('#letter').value !== S.letter.saved);
 const mayLeaveLetter = () => !letterDirty() || confirm('Leave without saving your changes to this cover letter?');
@@ -229,9 +227,9 @@ function letterState(msg) {
 }
 async function saveLetter() {
   const l = S.letter, box = $('#letter'); if (!letterDirty() || !box.value.trim()) return;
-  const sent = box.value; $('[data-act=saveletter]').disabled = true;
+  const sent = box.value, first = !l.saved; $('[data-act=saveletter]').disabled = true;
   let r; try { r = await post(`/api/job/${encodeURIComponent(l.id)}/letter`, { text: sent, was: l.saved }); } catch { r = { error: 'Could not reach JobSidekick. Your text is still here.' }; }
-  if (r.ok) l.saved = r.text;
+  if (r.ok) { l.saved = r.text; if (first) load('quiet'); }
   if (S.letter !== l || $('#letter') !== box) return;
   if (r.ok && box.value === sent) box.value = r.text;
   letterState(r.ok ? (letterDirty() ? '' : 'Saved') : r.error);
@@ -314,6 +312,7 @@ document.addEventListener('click', async e => {
   if (act === 'applybox') return modal('apply');
   if (act === 'dofind') { const q = $('#fq').value.trim(); closeModal(); return run('find', q ? { query: q } : {}); }
   if (act === 'doadd') { const u = $('#lq').value.trim(); closeModal(); return run('add', { url: u }); }
+  if (act === 'editletter') { const b = $('#letter'); b.focus({ preventScroll: true }); b.setSelectionRange(0, 0); b.closest('.blk').scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
   if (act === 'saveletter') return saveLetter();
   if (act === 'undoletter') { $('#letter').value = S.letter.saved; return letterState(); }
   if (act === 'prep') { closeModal(); return run('prepare'); }

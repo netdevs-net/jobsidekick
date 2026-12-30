@@ -62,7 +62,7 @@ Or everything unattended except applying: `uv run sidekick daily`, and `uv run s
 - It cannot submit applications or send email: **Apply** shows the terminal commands, where you confirm each Submit. It binds to 127.0.0.1 and rejects cross-site requests.
 
 ### Open it from your other devices
-Open a job to edit its cover letter in place: Save (or ⌘S) keeps your version, and it is the one copied or used when applying.
+Open a job and choose Edit cover letter (or Write cover letter, if it has none): Save (or ⌘S) keeps your version, and it is the one copied or used when applying.
 
 The dashboard has no password, so it refuses anything that does not come from the same machine. To reach one running on a server through Tailscale, set `JOBSIDEKICK_TAILSCALE_USER` in `.env` to your own Tailscale login, restart it, then run `tailscale serve --bg --https=8443 http://127.0.0.1:8765`. Other people and tagged devices on your tailnet are refused. Do not use `tailscale funnel`, which is public.
 
