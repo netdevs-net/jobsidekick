@@ -212,12 +212,31 @@ async function openJob(id) {
   <div class="blk"><h5>Actions</h5><div class="btns"><a class="btn small" href="${esc(j.url)}" target="_blank" rel="noopener" style="text-decoration:none">${ic('ext')} Open posting</a>
     ${j.resume_path ? `<a class="btn small" href="/resume/${encodeURIComponent(j.id)}" target="_blank" style="text-decoration:none">${ic('file')} Tailored resume</a>` : ''}
     <button class="btn small" data-pick="${esc(j.id)}" data-keep>${ic('check')} ${j.picked ? 'Unpick' : 'Pick to apply'}</button>
-    ${j.cover_letter ? `<button class="btn small" data-copy="${esc(j.cover_letter)}">${ic('copy')} Copy cover letter</button>` : ''}</div></div>
+    ${j.cover_letter ? `<button class="btn small" data-copyletter>${ic('copy')} Copy cover letter</button>` : ''}</div></div>
   <div class="blk"><h5>Status</h5><select class="in" data-status="${esc(j.id)}">${sts}</select></div>
-  ${j.cover_letter ? `<div class="blk"><h5>Cover letter</h5><pre>${esc(j.cover_letter)}</pre></div>` : ''}
+  ${j.cover_letter ? `<div class="blk"><h5><label for="letter">Cover letter</label></h5><textarea id="letter" rows="16" spellcheck="true"></textarea>
+    <div class="letterbar"><button class="btn small primary" data-act="saveletter" disabled>Save</button><button class="btn small" data-act="undoletter" disabled>Undo changes</button><span id="letterinfo" role="status"></span></div></div>` : ''}
   <div class="blk"><h5>Posting</h5><pre>${esc((j.description || '').slice(0, 3500))}</pre></div></aside>`;
+  S.letter = j.cover_letter ? { id: j.id, saved: j.cover_letter } : null;
+  if (S.letter) { $('#letter').value = j.cover_letter; letterState(); }
 }
-const closeDrawer = () => { $('#drawer').innerHTML = ''; };
+const letterDirty = () => !!(S.letter && $('#letter') && $('#letter').value !== S.letter.saved);
+const mayLeaveLetter = () => !letterDirty() || confirm('Leave without saving your changes to this cover letter?');
+function letterState(msg) {
+  const dirty = letterDirty(), n = ($('#letter').value.match(/\S+/g) || []).length;
+  $('[data-act=saveletter]').disabled = !dirty || !n; $('[data-act=undoletter]').disabled = !dirty;
+  $('#letterinfo').textContent = `${n} words` + (msg ? ' · ' + msg : dirty ? ' · Not saved' : '');
+}
+async function saveLetter() {
+  const l = S.letter, box = $('#letter'); if (!letterDirty() || !box.value.trim()) return;
+  const sent = box.value; $('[data-act=saveletter]').disabled = true;
+  let r; try { r = await post(`/api/job/${encodeURIComponent(l.id)}/letter`, { text: sent, was: l.saved }); } catch { r = { error: 'Could not reach JobSidekick. Your text is still here.' }; }
+  if (r.ok) l.saved = r.text;
+  if (S.letter !== l || $('#letter') !== box) return;
+  if (r.ok && box.value === sent) box.value = r.text;
+  letterState(r.ok ? (letterDirty() ? '' : 'Saved') : r.error);
+}
+const closeDrawer = () => { if (!mayLeaveLetter()) return; S.letter = null; $('#drawer').innerHTML = ''; };
 
 /* ---------- palette (⌘K) ---------- */
 function palItems(q) {
@@ -283,7 +302,8 @@ function toast(msg) { S.run = { id: 'x', label: msg, status: 'failed', log: [], 
 /* ---------- events ---------- */
 document.addEventListener('click', async e => {
   const t = e.target;
-  const pb = t.closest('[data-pick]'); if (pb) { e.stopPropagation(); const j = byId(pb.dataset.pick), v = !(j && j.picked); await post(`/api/job/${encodeURIComponent(pb.dataset.pick)}/pick`, { picked: v }); if (j) j.picked = v ? 1 : 0; draw(); if (pb.hasAttribute('data-keep')) openJob(pb.dataset.pick); return; }
+  const pb = t.closest('[data-pick]'); if (pb) { e.stopPropagation(); const j = byId(pb.dataset.pick), v = !(j && j.picked); await post(`/api/job/${encodeURIComponent(pb.dataset.pick)}/pick`, { picked: v }); if (j) j.picked = v ? 1 : 0; draw(); if (pb.hasAttribute('data-keep')) { if (letterDirty()) pb.innerHTML = `${ic('check')} ${v ? 'Unpick' : 'Pick to apply'}`; else openJob(pb.dataset.pick); } return; }
+  const cl = t.closest('[data-copyletter]'); if (cl) { navigator.clipboard?.writeText($('#letter').value); cl.innerHTML = ic('check') + ' Copied'; return; }
   if (t.closest('[data-copy]')) { navigator.clipboard?.writeText(t.closest('[data-copy]').dataset.copy); t.closest('[data-copy]').innerHTML = ic('check'); return; }
   const act = t.closest('[data-act]')?.dataset.act;
   if (act === 'palette') return openPalette();
@@ -294,6 +314,8 @@ document.addEventListener('click', async e => {
   if (act === 'applybox') return modal('apply');
   if (act === 'dofind') { const q = $('#fq').value.trim(); closeModal(); return run('find', q ? { query: q } : {}); }
   if (act === 'doadd') { const u = $('#lq').value.trim(); closeModal(); return run('add', { url: u }); }
+  if (act === 'saveletter') return saveLetter();
+  if (act === 'undoletter') { $('#letter').value = S.letter.saved; return letterState(); }
   if (act === 'prep') { closeModal(); return run('prepare'); }
   if (act === 'saveanswer') { const q = $('#aq').value.trim(), a = $('#aa').value.trim(); if (q && a) { await post('/api/answers', { question: q, answer: a }); draw(); } return; }
   if (t.closest('[data-close]')) return closeDrawer();
@@ -311,6 +333,7 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('input', e => {
   const t = e.target;
+  if (t.id === 'letter') return letterState();
   if (t.id === 'pq') { S.pal.i = 0; return palDraw(); }
   if (t.id === 'q') { S.q = t.value; S.shown = 60; return draw(); }
   if (t.id === 'fScore') { S.fScore = +t.value; return draw(); }
@@ -321,6 +344,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return S.pal ? closePalette() : openPalette(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's' && S.letter) { e.preventDefault(); return saveLetter(); }
   if (e.key === 'Escape') { if (S.pal) closePalette(); else if ($('#modal').innerHTML) closeModal(); else closeDrawer(); }
   if (S.pal && ['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) {
     e.preventDefault(); const n = S.pal.items.length;
@@ -330,6 +354,8 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'fq') $('[data-act=dofind]').click();
   if (e.key === 'Enter' && e.target.id === 'lq') $('[data-act=doadd]').click();
 });
+
+addEventListener('beforeunload', e => { if (letterDirty()) e.preventDefault(); });
 
 load().then(async () => { const r = await get('/api/run'); if (r && r.id && r.status === 'running') { S.run = r; pollRun(); drawRun(); } });
 })();
