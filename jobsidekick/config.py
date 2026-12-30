@@ -45,8 +45,9 @@ class Search(BaseModel):
     max_years_gap: int = 2  # skip jobs asking for more than (your years + this)
     # "Senior" at a 5,000-person company is a higher bar than at a 100-person one. List the
     # levels you want at each size; a job outside them scores 2 at most. Empty turns it off.
-    levels_small: list[Level] = Field(default_factory=list)  # up to about 500 people
-    levels_large: list[Level] = Field(default_factory=list)  # more than that
+    large_company_size: int = 500  # more employees than this counts as large
+    levels_small: list[Level] = Field(default_factory=list)
+    levels_large: list[Level] = Field(default_factory=list)
     large_companies: list[str] = Field(default_factory=list)  # always count these as large
     small_companies: list[str] = Field(default_factory=list)  # always count these as small
 
