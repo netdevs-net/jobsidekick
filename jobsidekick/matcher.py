@@ -162,9 +162,12 @@ CURRENT LETTER:
 
 CANDIDATE'S COMMENTS:
 {feedback}"""
-    text, _, note = complete(cfg, "write", prompt + voice.prompt_block()).partition("\n---")
-    if not text.strip():
-        raise RuntimeError("the AI sent back an empty letter")
+    for _ in range(2):
+        text, end, note = complete(cfg, "write", prompt + voice.prompt_block()).partition("\n---")
+        if text.strip() and end:  # without the divider the reply may have been cut off part way
+            break
+    else:
+        raise RuntimeError("it sent back an incomplete letter; please try again")
     note = note.strip(" -\n")
     return voice.enforce(text.strip(), cfg), "" if note.rstrip(".").upper() == "OK" else note
 
