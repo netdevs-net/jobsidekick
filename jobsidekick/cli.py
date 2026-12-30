@@ -129,7 +129,8 @@ def draft() -> None:
                 console.print(f"[red]{job['title']}: {e}")
                 continue
             db.update(job["id"], cv=job["cv"])
-        db.update(job["id"], cover_letter=matcher.cover_letter(job, cfg, C.cv_text(cfg, job), profile), status="ready")
+        letter = job["cover_letter"] or matcher.cover_letter(job, cfg, C.cv_text(cfg, job), profile)  # keep one you wrote yourself
+        db.update(job["id"], cover_letter=letter, status="ready")
         console.print(f"drafted: {job['title']} @ {job['company']}")
 
 
