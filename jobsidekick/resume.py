@@ -61,7 +61,7 @@ def _check_numbers(data: dict, cv: str) -> list[str]:
 
 def tailor(job: dict, cfg: Config, cv: str) -> dict:
     data = _json(complete(cfg, "write", PROMPT.format(
-        cv=cv[:CV_CHARS], title=job["title"], company=job["company"], description=job["description"][:5000]), max_tokens=8000))
+        cv=cv[:CV_CHARS], title=job["title"], company=job["company"], description=job["description"][:5000]), max_tokens=8000, task="Tailor resumes"))
     if not data.get("experience"):
         raise RuntimeError("unparseable resume reply")
     return data

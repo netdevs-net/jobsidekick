@@ -100,7 +100,7 @@ JOB: {job.get('title')} at {job.get('company')}
 PROFILE: {json.dumps(profile)}
 CV:
 {cv[:CV_CHARS]}"""
-    out = complete(cfg, "match", prompt, max_tokens=800).strip()
+    out = complete(cfg, "match", prompt, max_tokens=800, task="Answer form questions").strip()
     if not out or "NEEDS_HUMAN" in out:
         return None
     return pick_option(out, options) if options else out

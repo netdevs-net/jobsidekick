@@ -34,5 +34,5 @@ def enforce(text: str, cfg: Config) -> str:
     fixed = complete(cfg, "write", f"""Rewrite this text so it contains none of these: {bad}. Keep every fact and the same length and structure.
 Use plain, direct wording a real person would write; no em dashes. Output ONLY the rewritten text.{prompt_block()}
 
-{text}""").strip()
+{text}""", task="Fix stock phrases").strip()
     return fixed if len(lint(fixed)) < len(bad) else text

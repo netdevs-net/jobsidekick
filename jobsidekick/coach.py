@@ -30,7 +30,7 @@ CV:
 
 JOB: {job['title']} at {job['company']}
 {job['description'][:4000]}"""
-    d = extract_json(complete(cfg, "write", prompt, max_tokens=2500))
+    d = extract_json(complete(cfg, "write", prompt, max_tokens=2500, task="Outreach drafts"))
     if not d.get("email_body"):
         raise RuntimeError("could not draft outreach")
     d["linkedin_note"] = voice.enforce(d["linkedin_note"], cfg)[:300]
@@ -69,7 +69,7 @@ For each story add "Good for:" with the kinds of interview questions it answers 
 {voice.prompt_block()}
 CV:
 {cv[:CV_CHARS]}"""
-    out = complete(cfg, "write", prompt, max_tokens=4000).strip()
+    out = complete(cfg, "write", prompt, max_tokens=4000, task="Story bank").strip()
     path = ROOT / "profile" / "stories.md"
     path.parent.mkdir(exist_ok=True)
     path.write_text("# My interview stories\n\nEdit these: add the real numbers and details only you know.\n\n" + out + "\n")
@@ -96,7 +96,7 @@ JOB: {job['title']} at {job['company']}
 {job['description'][:5000]}"""
     path = OUT / "prep" / f"{slug(job)}.md"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"# Interview prep: {job['title']} at {job['company']}\n\n" + complete(cfg, "write", prompt, max_tokens=5000).strip() + "\n")
+    path.write_text(f"# Interview prep: {job['title']} at {job['company']}\n\n" + complete(cfg, "write", prompt, max_tokens=5000, task="Interview prep").strip() + "\n")
     return str(path)
 
 
@@ -121,7 +121,7 @@ PROFILE: {_json.dumps(profile.get('basics', {}))}
 
 COMPANY: {lead['company']} ({lead.get('does', '')})
 FUNDING NEWS: {lead.get('round', '')} {lead.get('amount', '')} {('led by ' + lead['investors']) if lead.get('investors') else ''} ({lead['source']}: {lead['link']})"""
-    d = extract_json(complete(cfg, "write", prompt, max_tokens=2500))
+    d = extract_json(complete(cfg, "write", prompt, max_tokens=2500, task="Outreach drafts"))
     if not d.get("email_body"):
         raise RuntimeError("could not draft outreach")
     d["linkedin_note"] = voice.enforce(d["linkedin_note"], cfg)[:300]

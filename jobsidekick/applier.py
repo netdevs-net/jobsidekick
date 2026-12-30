@@ -69,6 +69,7 @@ CONTINUE = ("The human has now handled the login/CAPTCHA/verification in this br
 async def _run_agent(task: str, cfg: Config, browser, files: list[str]) -> Outcome:
     from browser_use import Agent
 
+    from . import usage
     from .llm import browser_llm
 
     agent = Agent(
@@ -80,7 +81,10 @@ async def _run_agent(task: str, cfg: Config, browser, files: list[str]) -> Outco
         use_vision=True,
         max_failures=3,
     )
-    history = await agent.run(max_steps=40)
+    try:
+        history = await agent.run(max_steps=40)
+    finally:
+        usage.from_browser("Fill forms (browser)", agent.token_cost_service.usage_history)
     out = history.structured_output
     return out if isinstance(out, Outcome) else Outcome(status="failed", notes=str(history.final_result())[:300])
 

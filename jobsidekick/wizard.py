@@ -22,7 +22,7 @@ CV:
 
 
 def extract(cv: str, cfg: Config) -> dict:
-    d = extract_json(complete(cfg, "write", PROMPT.format(cv=cv[:CV_CHARS]), max_tokens=3000))
+    d = extract_json(complete(cfg, "write", PROMPT.format(cv=cv[:CV_CHARS]), max_tokens=3000, task="Set up from CV"))
     if not d.get("basics"):
         raise RuntimeError("could not read the CV (is it a scanned image?)")
     return d

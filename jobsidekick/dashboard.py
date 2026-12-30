@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import answers, db, matcher, references, stats
+from . import answers, db, matcher, references, stats, usage
 from . import config as C
 from .runner import ACTIONS, RUNNER
 
@@ -122,6 +122,8 @@ class Handler(BaseHTTPRequestHandler):
                                "titles": cfg.search.titles, "resume": cfg.resume.enabled, "max_per_run": cfg.apply.max_per_run, "sources_on": [k for k, v in cfg.sources.model_dump().items() if v is True]})
         if path == "/api/leads":
             return self._json(_rows("SELECT * FROM leads ORDER BY relevant DESC, open_jobs DESC, published DESC LIMIT 200"))
+        if path == "/api/usage":
+            return self._json(usage.summary(time.time() - 30 * 86400))
         if path == "/api/activity":
             return self._json(activity(q.get("span", ["week"])[0]))
         if path == "/api/answers":

@@ -87,7 +87,11 @@ def scan(query: str = None) -> None:
 @app.command()
 def match(limit: int = 100) -> None:
     """Score new jobs 1-5 against your CV with Claude; keep those at or above min_score."""
-    cfg = C.load()
+    import time
+
+    from . import usage
+
+    cfg, start = C.load(), time.time()
     profile, cv = C.load_profile(cfg), C.cv_texts(cfg) or C.cv_text(cfg)
     for row in db.by_status("new", limit):
         job = dict(row)
@@ -107,6 +111,8 @@ def match(limit: int = 100) -> None:
         db.update(job["id"], score=r["score"], reasons=r["reasons"], gaps=r["gaps"], req_years=r["req_years"], cv=r.get("cv"),
                   status="matched" if keep else "skipped")
         console.print(f"{'[green]✓' if keep else '[dim]✗'} {r['score']} {job['title'][:60]} @ {job['company'][:30]}{' · CV: ' + r['cv'] if keep and r.get('cv') else ''}[/]")
+    if used := usage.line(start):
+        console.print(f"[dim]{used}[/dim]")
 
 
 @app.command()
@@ -494,6 +500,24 @@ def gaps() -> None:
         return console.print("No gaps recorded yet. Run `sidekick match` first.")
     for g, n in rows:
         console.print(f"{n:>3}  {g}")
+
+
+@app.command("usage")
+def usage_cmd(days: int = typer.Option(30, help="How far back to look")) -> None:
+    """AI tokens used and estimated cost, by task."""
+    import time
+
+    from . import usage as U
+
+    s = U.summary(time.time() - days * 86400)
+    if not s["rows"]:
+        return console.print(f"No AI calls logged in the last {days} days.")
+    t = Table("task", "model", "calls", "new input", "cache write", "cache read", "output", "est. cost")
+    for r in [*s["rows"], {"task": "Total", "model": "", **s["total"]}]:
+        t.add_row(r["task"], r["model"], *(f"{r[k]:,}" for k in ("calls", "input", "cache_write", "cache_read", "output")), U.money(r["cost"]))
+    console.print(t)
+    if s["total"]["unpriced"]:
+        console.print(f"{s['total']['unpriced']} calls used a model with no known price, so the total leaves them out.")
 
 
 @app.command()

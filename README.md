@@ -49,6 +49,7 @@ Or everything unattended except applying: `uv run sidekick daily`, and `uv run s
 | `reach STARTUP` | Draft outreach to a funded startup: email + LinkedIn note, one fact from the news and one from your CV. Draft only |
 | `outreach [JOB]` | Draft a LinkedIn note and email to a hiring manager (two-fact rule). You find the person and send |
 | `prep JOB` / `stories` | Interview prep pack; STAR story bank from your CV |
+| `usage` | AI tokens used and estimated cost by task, including how much came from cache |
 | `stats` / `gaps` | Funnel by source and method; skills jobs want that your CV lacks |
 | `dashboard` / `export` | The web app (127.0.0.1 only): cards, ⌘K search that finds jobs and runs steps, pick jobs, pipeline board, activity timeline, insights; CSV export |
 | `daily` / `schedule install\|remove` | The unattended routine + digest; run it every day |
@@ -59,6 +60,7 @@ Or everything unattended except applying: `uv run sidekick daily`, and `uv run s
 - **⌘K / Ctrl+K**: type a role to *find jobs* (searches every source, then scores what's new), paste a link to *add a job*, search your tracker, or run a step (score, cover letters, prepare picked jobs, sync Gmail, daily routine).
 - **Pick** jobs with the checkbox on any card. `resume`, `email`, `apply` and `manual` then work on your picked jobs only (no picks = everything in the queue).
 - Cards, list view, pipeline board, "apply by hand" queue, funnel and skill-gap insights, saved answers, and an activity timeline (day / week / month / year).
+- **AI usage**: tokens and estimated cost for the last 30 days, by task, with the total beside the menu item.
 - **References**: the people who can vouch for you, whether each has said yes, and the message that asks them. Copy a message and send it yourself; “Copy list for employers” includes only people who said yes, never your notes.
 - Click a job for its score reasons, gaps, tailored resume, cover letter and the posting.
 - It cannot submit applications or send email: **Apply** shows the terminal commands, where you confirm each Submit. It binds to 127.0.0.1 and rejects cross-site requests.

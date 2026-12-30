@@ -27,13 +27,13 @@ const get = url => fetch(url).then(r => r.json());
 const S = { view: 'home', tab: 'overview', jobs: [], stats: { by_status: {}, gaps: [], by_source: [], by_method: [] }, profile: {}, settings: {}, answers: [], act: null, span: 'week',
   mode: 'grid', q: '', fStatus: '', fHow: '', fScore: 0, onlyPicked: false, source: '', shown: 60, run: null, pal: null };
 
-const NAV = [['home', 'Home', 'home'], ['jobs', 'All jobs', 'jobs'], ['queue', 'Ready to apply', 'queue'], ['pipeline', 'Pipeline', 'board'], ['leads', 'Funded startups', 'bolt'], ['manual', 'Apply by hand', 'hand'], ['insights', 'Insights', 'chart'], ['answers', 'Saved answers', 'chat'], ['references', 'References', 'people']];
-const TITLES = { home: 'Home', jobs: 'All jobs', queue: 'Ready to apply', pipeline: 'Pipeline', leads: 'Funded startups', manual: 'Apply by hand', insights: 'Insights', answers: 'Saved answers', references: 'References', settings: 'Settings', commands: 'Commands', source: 'Source' };
+const NAV = [['home', 'Home', 'home'], ['jobs', 'All jobs', 'jobs'], ['queue', 'Ready to apply', 'queue'], ['pipeline', 'Pipeline', 'board'], ['leads', 'Funded startups', 'bolt'], ['manual', 'Apply by hand', 'hand'], ['insights', 'Insights', 'chart'], ['usage', 'AI usage', 'bolt'], ['answers', 'Saved answers', 'chat'], ['references', 'References', 'people']];
+const TITLES = { home: 'Home', jobs: 'All jobs', queue: 'Ready to apply', pipeline: 'Pipeline', leads: 'Funded startups', manual: 'Apply by hand', insights: 'Insights', usage: 'AI usage', answers: 'Saved answers', references: 'References', settings: 'Settings', commands: 'Commands', source: 'Source' };
 
 /* ---------- data ---------- */
 async function load(which) {
-  const [jobs, stats] = await Promise.all([get('/api/jobs'), get('/api/stats')]);
-  S.jobs = jobs; S.stats = stats;
+  const [jobs, stats, usage] = await Promise.all([get('/api/jobs'), get('/api/stats'), get('/api/usage')]);
+  S.jobs = jobs; S.stats = stats; S.usage = usage;
   if (!which) { S.profile = await get('/api/profile'); S.settings = await get('/api/settings'); }
   S.act = await get('/api/activity?span=' + S.span);
   if (S.view === 'answers') S.answers = await get('/api/answers');
@@ -140,6 +140,17 @@ function vManual() {
   return header('Apply by hand') + `<div class="sec"><h2>${js.length} to do yourself</h2><small style="color:var(--dim)">Sites that need a login, plus anything the tool couldn't finish.</small></div>` +
     (js.length ? `<div class="grid">${js.map(card).join('')}</div>` : `<div class="empty"><b>Nothing waiting</b>Jobs that need a login or a CAPTCHA will show up here, with your cover letter ready to copy.</div>`);
 }
+const compact = n => n.toLocaleString('en', { notation: 'compact', maximumFractionDigits: 1 });
+const money = x => x == null ? 'unknown' : '$' + (x >= 1 || !x ? x.toFixed(2) : x.toFixed(4));
+function usageTable(u) {
+  const t = u.total, n = x => x.toLocaleString(), cells = r => `<td>${n(r.calls)}</td><td>${n(r.input + r.cache_write)}</td><td>${n(r.cache_read)}</td><td>${n(r.output)}</td><td>${money(r.cost)}</td>`;
+  return `<div class="sec"><h2>By task <small style="color:var(--dim);font-weight:400">· last 30 days</small></h2></div>` + (t.calls ? `<div style="overflow-x:auto"><table class="table"><thead><tr><th>Task</th><th>Calls</th><th>New tokens in</th><th>From cache</th><th>Tokens out</th><th>Est. cost</th></tr></thead><tbody>${u.rows.map(r => `<tr><td><div class="t">${esc(r.task)}</div><div class="s">${esc(r.model)}</div></td>${cells(r)}</tr>`).join('')}<tr><td class="t">Total</td>${cells(t)}</tr></tbody></table></div>
+    <p style="color:var(--dim);margin:10px 0 0">Token counts come from the AI provider. Cost is an estimate from list prices${t.unpriced ? `, and leaves out ${n(t.unpriced)} call${t.unpriced > 1 ? 's' : ''} to models with no known price` : ''}.</p>` : '<div class="empty">Token counts appear here after JobSidekick next uses AI, such as scoring a job.</div>');
+}
+async function vUsage() {
+  const t = (S.usage = await get('/api/usage')).total, all = t.input + t.cache_write + t.cache_read;
+  return header('AI usage') + `<div class="stats">${[['Tokens in', all.toLocaleString()], ['Tokens out', t.output.toLocaleString()], ['Read from cache', all ? Math.round(t.cache_read / all * 100) + '%' : '–'], ['Estimated cost', t.calls ? money(t.cost) : '–']].map(([l, v]) => `<div class="stat"><b>${v}</b><small>${l}</small></div>`).join('')}</div>${usageTable(S.usage)}`;
+}
 function vInsights() {
   const st = S.stats, max = Math.max(1, ...st.by_source.map(r => r[1]));
   const f = [['Found', st.found], ['Scored', st.scored], ['Matched', st.matched], ['Applied or drafted', st.applied_or_drafted], ['Interviews', st.interviews], ['Offers', st.offers]];
@@ -187,11 +198,12 @@ async function vLeads() {
   <p style="color:var(--ink2);max-width:760px;margin:0 0 16px">From public funding news. We only show a contact when the company publishes it on its own site, and outreach is written as a draft for you to check and send yourself.</p>
   ${L.length ? `<div class="grid">${L.map(card).join('')}</div>` : '<div class="empty"><b>No startups yet</b>Press “Find funded startups” (or run <code>uv run sidekick funded</code>).</div>'}`;
 }
-const VIEWS = { leads: vLeads, home: vHome, jobs: vJobs, queue: vQueue, pipeline: vPipeline, manual: vManual, insights: vInsights, answers: vAnswers, references: vReferences, settings: vSettings, commands: vCommands, source: vJobs };
+const VIEWS = { leads: vLeads, home: vHome, jobs: vJobs, queue: vQueue, pipeline: vPipeline, manual: vManual, insights: vInsights, usage: vUsage, answers: vAnswers, references: vReferences, settings: vSettings, commands: vCommands, source: vJobs };
 
 /* ---------- shell ---------- */
 function sidebar() {
   const c = S.stats.by_status || {}, cnt = { jobs: S.stats.found, queue: (c.ready || 0) + (c.drafted || 0), manual: S.jobs.filter(j => j.method === 'login' && !['applied', 'skipped', 'closed'].includes(j.status)).length };
+  const u = S.usage?.total; if (u?.calls) cnt.usage = compact(u.input + u.cache_write + u.cache_read + u.output) + ' tokens';
   const p = S.profile || {};
   return `<aside class="side">
   <div class="ws"><div class="logo">${esc((p.name || 'J')[0])}</div><div class="grow"><b>${esc(p.name || 'JobSidekick')}</b><small>${esc(p.title || 'Your job-search sidekick')}</small></div></div>
