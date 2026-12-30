@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import json
 import re
+from typing import get_args
 
 from . import db
-from .config import CV_CHARS, Config
+from .config import CV_CHARS, Config, Level
 from . import voice
 from .llm import complete, extract_json as _json
 
@@ -40,13 +41,40 @@ def _valid_cv(name, cfg: Config) -> str:
     return c.name
 
 
+LEVEL_RULE = """
+Also judge the job's level and the company's size; do not let either change the score.
+level: junior; mid (intermediate, engineer II); unlevelled (no level in the title, or "all levels"); senior (senior, engineer III);
+lead (tech lead, founding engineer); manager (engineering manager, including senior manager); staff (staff, principal, architect,
+distinguished); executive (head of, director, VP). Go by the title; when one posting covers several levels, use the lowest.
+company_size: "large" if the company has more than about 500 employees, "small" if fewer, "unknown" if you cannot tell.
+"""
+
+
+def _level_block(job: dict, d: dict, cfg: Config) -> str:
+    """Why this job is the wrong level for a company this size, or ''. An unknown size counts as small."""
+    s, name = cfg.search, (job["company"] or "").strip().lower()
+    size = d.get("company_size")
+    if name in {c.lower() for c in s.large_companies}:
+        size = "large"
+    elif name in {c.lower() for c in s.small_companies}:
+        size = "small"
+    ok = s.levels_large if size == "large" else s.levels_small
+    if not ok or d.get("level") in ok:
+        return ""
+    if d.get("level") not in get_args(Level):
+        raise RuntimeError(f"model gave an unknown level: {d.get('level')!r}")
+    return f"Level: {d['level']} role at a {'large' if size == 'large' else 'small or medium'} company, outside what you want."
+
+
 def score(job: db.Job | dict, cfg: Config, cv: str | dict[str, str], profile: dict) -> dict:
     """`cv` is one CV's text, or {name: text} for several versions; then the best one is chosen and scored."""
     many = isinstance(cv, dict)
     cv_block = _cv_block(cv, cfg) if many else cv[:CV_CHARS]
     pick = f"\nThe CV versions describe the same person. {PICK_RULE}\nScore the job and list gaps against that version.\n" if many else ""
     pick_field = '"cv": str (name of the chosen CV version), ' if many else ""
-    prefs = cfg.search.model_dump()
+    levels = bool(cfg.search.levels_small or cfg.search.levels_large)
+    level_field = '"level": str, "company_size": "small" | "large" | "unknown", ' if levels else ""
+    prefs = cfg.search.model_dump(exclude={"levels_small", "levels_large", "large_companies", "small_companies"})
     # Everything above the job is identical for every posting in a run, so it is sent as
     # one cached block: scoring a 400-job queue used to resend the whole CV 400 times.
     # sort_keys because an unsorted dict can reorder between calls, and one reordered key
@@ -70,9 +98,9 @@ Description:
 
 Score 1-5: 5 = strong fit on role, seniority, skills, remote and location eligibility;
 3 = partial; 1 = wrong role or ineligible (e.g. region-locked to somewhere the candidate cannot work).
-{pick}Break the posting into its key requirements, weight each (importance 1-3) and say whether the CV shows it.
+{pick}{LEVEL_RULE if levels else ""}Break the posting into its key requirements, weight each (importance 1-3) and say whether the CV shows it.
 Reply with JSON only:
-{{{pick_field}"score": int, "reasons": "one or two sentences", "red_flags": "or empty",
+{{{pick_field}{level_field}"score": int, "reasons": "one or two sentences", "red_flags": "or empty",
   "required_years": int or null (minimum years of experience the posting asks for),
   "requirements": [{{"req": str, "importance": 1-3, "status": "met" | "partial" | "missing"}}],
   "gaps": [short skill or experience names the CV lacks and the posting wants]}}"""
@@ -83,6 +111,8 @@ Reply with JSON only:
     req, mine = d.get("required_years"), (profile.get("work") or {}).get("years_experience")
     if isinstance(req, int) and isinstance(mine, (int, float)) and req > mine + cfg.search.max_years_gap and sc > 2:
         sc, reasons = 2, f"Asks for {req}+ years, you have about {mine}. {reasons}"  # hard experience limit
+    if levels and (why := _level_block(job, d, cfg)):
+        sc, reasons = min(sc, 2), f"{why} {reasons}"
     out = {"score": sc, "reasons": reasons, "req_years": req, "gaps": json.dumps(d.get("gaps") or [])}
     if many:
         out["cv"] = _valid_cv(d.get("cv"), cfg)
