@@ -213,7 +213,9 @@ async function openJob(id) {
     ${j.resume_path ? `<a class="btn small" href="/resume/${encodeURIComponent(j.id)}" target="_blank" style="text-decoration:none">${ic('file')} Tailored resume</a>` : ''}
     <button class="btn small" data-pick="${esc(j.id)}" data-keep>${ic('check')} ${j.picked ? 'Unpick' : 'Pick to apply'}</button></div></div>
   <div class="blk"><h5><label for="letter">Cover letter</label></h5><textarea id="letter" rows="16" spellcheck="true" placeholder="No letter yet. Write your own here, or use “Write cover letters” from ⌘K."></textarea>
-    <div class="letterbar"><button class="btn small primary" data-act="saveletter" disabled>Save</button><button class="btn small" data-act="undoletter" disabled>Undo changes</button><button class="btn small" data-copyletter>${ic('copy')} Copy</button><span id="letterinfo" role="status"></span></div></div>
+    <div class="letterbar"><button class="btn small primary" data-act="saveletter" disabled>Save</button><button class="btn small" data-act="undoletter" disabled>Undo</button><button class="btn small" data-copyletter>${ic('copy')} Copy</button><span id="letterinfo" role="status"></span></div>
+    <div class="feedback"><label for="feedback">Tell the AI what to change</label><textarea id="feedback" rows="3" maxlength="4000" placeholder="Shorter. Lead with the Kubernetes work. Drop the line about certifications."></textarea>
+    <div class="letterbar"><button class="btn small" data-act="reviseletter" disabled>${ic('bolt')} Update letter</button><span id="feedbackinfo" role="status">You can review the change before saving.</span></div></div></div>
   <div class="blk"><h5>Status</h5><select class="in" data-status="${esc(j.id)}">${sts}</select></div>
   <div class="blk"><h5>Posting</h5><pre>${esc((j.description || '').slice(0, 3500))}</pre></div></aside>`;
   S.letter = { id: j.id, saved: j.cover_letter || '' }; $('#letter').value = S.letter.saved; letterState();
@@ -222,11 +224,23 @@ const letterDirty = () => !!(S.letter && $('#letter') && $('#letter').value !== 
 const mayLeaveLetter = () => !letterDirty() || confirm('Leave without saving your changes to this cover letter?');
 function letterState(msg) {
   const dirty = letterDirty(), n = ($('#letter').value.match(/\S+/g) || []).length;
-  $('[data-act=saveletter]').disabled = !dirty || !n; $('[data-act=undoletter]').disabled = !dirty;
+  $('[data-act=saveletter]').disabled = !dirty || !n; $('[data-act=undoletter]').disabled = !dirty && S.letter.prev == null;
+  $('[data-act=reviseletter]').disabled = !n || !$('#feedback').value.trim() || !!S.letter.busy;
   $('#letterinfo').textContent = `${n} words` + (msg ? ' · ' + msg : dirty ? ' · Not saved' : '');
 }
+async function reviseLetter() {
+  const l = S.letter, box = $('#letter'), fb = $('#feedback'), info = $('#feedbackinfo'); if (!l || l.busy || !box.value.trim() || !fb.value.trim()) return;
+  const before = box.value; l.busy = true; box.readOnly = true; letterState(); info.textContent = 'Updating the letter…';
+  let r; try { r = await post(`/api/job/${encodeURIComponent(l.id)}/revise`, { text: before, feedback: fb.value }); } catch { r = { error: 'Could not reach JobSidekick. Your letter and comment are still here.' }; }
+  l.busy = false; box.readOnly = false;
+  if (S.letter !== l || $('#letter') !== box) return;
+  if (r.ok) { l.prev = before; box.value = r.text; fb.value = ''; }
+  info.textContent = r.ok ? (r.note || 'Updated. Read it, then Save, or Undo to go back.') : r.error;
+  letterState();
+}
+function undoLetter() { const l = S.letter; if (l.busy) return; $('#letter').value = l.prev ?? l.saved; l.prev = null; letterState(); }
 async function saveLetter() {
-  const l = S.letter, box = $('#letter'); if (!letterDirty() || !box.value.trim()) return;
+  const l = S.letter, box = $('#letter'); if (l.busy || !letterDirty() || !box.value.trim()) return;
   const sent = box.value, first = !l.saved; $('[data-act=saveletter]').disabled = true;
   let r; try { r = await post(`/api/job/${encodeURIComponent(l.id)}/letter`, { text: sent, was: l.saved }); } catch { r = { error: 'Could not reach JobSidekick. Your text is still here.' }; }
   if (r.ok) { l.saved = r.text; if (first) load('quiet'); }
@@ -314,7 +328,8 @@ document.addEventListener('click', async e => {
   if (act === 'doadd') { const u = $('#lq').value.trim(); closeModal(); return run('add', { url: u }); }
   if (act === 'editletter') { const b = $('#letter'); b.focus({ preventScroll: true }); b.setSelectionRange(0, 0); b.closest('.blk').scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
   if (act === 'saveletter') return saveLetter();
-  if (act === 'undoletter') { $('#letter').value = S.letter.saved; return letterState(); }
+  if (act === 'undoletter') return undoLetter();
+  if (act === 'reviseletter') return reviseLetter();
   if (act === 'prep') { closeModal(); return run('prepare'); }
   if (act === 'saveanswer') { const q = $('#aq').value.trim(), a = $('#aa').value.trim(); if (q && a) { await post('/api/answers', { question: q, answer: a }); draw(); } return; }
   if (t.closest('[data-close]')) return closeDrawer();
@@ -332,7 +347,7 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.id === 'letter') return letterState();
+  if (t.id === 'letter' || t.id === 'feedback') return letterState();
   if (t.id === 'pq') { S.pal.i = 0; return palDraw(); }
   if (t.id === 'q') { S.q = t.value; S.shown = 60; return draw(); }
   if (t.id === 'fScore') { S.fScore = +t.value; return draw(); }
@@ -344,6 +359,7 @@ document.addEventListener('input', e => {
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return S.pal ? closePalette() : openPalette(); }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's' && S.letter) { e.preventDefault(); return saveLetter(); }
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && e.target.id === 'feedback') { e.preventDefault(); return reviseLetter(); }
   if (e.key === 'Escape') { if (S.pal) closePalette(); else if ($('#modal').innerHTML) closeModal(); else closeDrawer(); }
   if (S.pal && ['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) {
     e.preventDefault(); const n = S.pal.items.length;
