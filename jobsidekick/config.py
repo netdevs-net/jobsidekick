@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import Literal
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 # JOBSIDEKICK_HOME lets the tool keep your config, CV and data in one folder when installed as a plugin or package
 ROOT = Path(os.environ.get("JOBSIDEKICK_HOME") or Path(__file__).resolve().parent.parent).expanduser()
 DB_PATH = ROOT / "data" / "jobs.db"
+CV_CHARS = 20_000  # how much of a CV goes into a prompt; a full two-page CV is about 10,000 characters
 
 
 class LLM(BaseModel):
@@ -23,17 +25,32 @@ class Models(BaseModel):
     browser: str = "claude-sonnet-5-5"
 
 
+Level = Literal["junior", "mid", "unlevelled", "senior", "lead", "manager", "staff", "executive"]
+
+
 class Search(BaseModel):
     titles: list[str] = Field(default_factory=list)
     exclude_title_words: list[str] = Field(default_factory=list)
     keywords: list[str] = Field(default_factory=list)
     remote_only: bool = True
     locations_ok: list[str] = Field(default_factory=lambda: ["worldwide", "anywhere", "global"])
+    # Places you would rather work than anywhere else — commuting distance, usually.
+    # These are a subset of locations_ok: they do not let anything extra through the
+    # filter, they only sort it to the top of `review`. A job in SF and a job you can
+    # drive to both pass; only one of them is a Tuesday you would enjoy.
+    locations_priority: list[str] = Field(default_factory=list)
     min_salary_usd: int | None = None  # per year; a preference for the AI score, not a hard filter
     min_hourly_usd: float | None = None  # same, for contract or hourly jobs
     min_score: int = 4
     blacklist_companies: list[str] = Field(default_factory=list)
     max_years_gap: int = 2  # skip jobs asking for more than (your years + this)
+    # "Senior" at a 5,000-person company is a higher bar than at a 100-person one. List the
+    # levels you want at each size; a job outside them scores 2 at most. Empty turns it off.
+    large_company_size: int = 500  # more employees than this counts as large
+    levels_small: list[Level] = Field(default_factory=list)
+    levels_large: list[Level] = Field(default_factory=list)
+    large_companies: list[str] = Field(default_factory=list)  # always count these as large
+    small_companies: list[str] = Field(default_factory=list)  # always count these as small
 
 
 class Sources(BaseModel):
@@ -47,6 +64,11 @@ class Sources(BaseModel):
     arbeitnow: bool = True
     adzuna: bool = False      # needs ADZUNA_APP_ID / ADZUNA_APP_KEY
     adzuna_country: str = "us"
+    # Where to search, e.g. "Los Angeles". Empty keeps the remote-only behaviour.
+    # Without this the query is hardcoded to "<title> remote", so a local job cannot
+    # come back however the rest of the config is set.
+    adzuna_where: str = ""
+    adzuna_distance_km: int = 40
     workingnomads: bool = True
     themuse: bool = True
     nodesk: bool = True
@@ -83,8 +105,15 @@ class Notify(BaseModel):
     followup_days: int = 7
 
 
+class CV(BaseModel):
+    name: str  # short label, e.g. "ai-ml"
+    path: str
+    use_for: str = ""  # the kind of job this version is for, in your own words
+
+
 class Config(BaseModel):
     cv_path: str = "profile/cv.pdf"
+    cvs: list[CV] = Field(default_factory=list)  # several versions of your CV; replaces cv_path. The first is the default.
     profile_path: str = "profile/profile.yaml"
     llm: LLM = LLM()
     models: Models = Models()
@@ -97,7 +126,24 @@ class Config(BaseModel):
 
     @property
     def cv_file(self) -> Path:
-        return ROOT / self.cv_path
+        return self.cv_file_for(None)
+
+    def cv_named(self, name: str | None) -> CV | None:
+        key = (name or "").strip().lower()
+        return next((c for c in self.cvs if c.name.lower() == key), None)
+
+    def cv_file_for(self, job: dict | None) -> Path:
+        """The CV chosen for this job, or your default one if none was chosen."""
+        if not self.cvs:
+            return ROOT / self.cv_path
+        return ROOT / (self.cv_named((job or {}).get("cv")) or self.cvs[0]).path
+
+    @model_validator(mode="after")
+    def _unique_cv_names(self):
+        names = [c.name.strip().lower() for c in self.cvs]
+        if "" in names or len(set(names)) != len(names):
+            raise ValueError("each entry in cvs needs its own name")
+        return self
 
 
 def load(path: str | Path | None = None) -> Config:
@@ -121,10 +167,21 @@ def _clean(x):
     return "" if isinstance(x, str) and "FILL IN" in x else x
 
 
-def cv_text(cfg: Config) -> str:
-    f = cfg.cv_file
+def cv_text(cfg: Config, job: dict | None = None) -> str:
+    """Text of the CV chosen for `job`; without a job, your default CV."""
+    return _read_cv(cfg.cv_file_for(job))
+
+
+def cv_texts(cfg: Config) -> dict[str, str]:
+    """Every CV version by name. Empty unless there are at least two to choose between."""
+    return {c.name: _read_cv(ROOT / c.path) for c in cfg.cvs} if len(cfg.cvs) > 1 else {}
+
+
+def _read_cv(f: Path) -> str:
     if not f.exists():
-        raise SystemExit(f"CV not found at {f}. Put your CV there (or change cv_path).")
+        raise SystemExit(f"CV not found at {f}. Put your CV there (or change cv_path / cvs in config.yaml).")
+    if f.suffix.lower() in (".docx", ".doc"):
+        raise SystemExit(f"{f.name} is a Word file. Export it as a PDF and point config.yaml at that.")
     if f.suffix.lower() == ".pdf":
         from pypdf import PdfReader
 

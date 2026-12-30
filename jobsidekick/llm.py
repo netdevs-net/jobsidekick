@@ -43,12 +43,30 @@ def _anthropic_client():
     return _anthropic
 
 
-def complete(cfg: Config, role: str, prompt: str, max_tokens: int = 3000) -> str:
-    """role is 'match' (cheap, many calls) or 'write' (better writing). Returns the reply text."""
+def complete(cfg: Config, role: str, prompt: str, max_tokens: int = 10_000, cache_prefix: str = "") -> str:
+    """role is 'match' (cheap, many calls) or 'write' (better writing). Returns the reply text.
+
+    `cache_prefix` is text that is identical on every call in a run — the CV, the
+    preferences, the instructions. Scoring a queue resends it once per job, so on
+    Anthropic it goes in its own content block marked `cache_control`, and later calls
+    read it from cache instead of paying for it again. It must be byte-identical each
+    time: caching is a prefix match, and one changed character costs the whole entry.
+
+    `max_tokens` also has to cover the model's thinking, so it is far above the length of any reply.
+
+    Other providers get the same text as one prompt, so behaviour is unchanged for them.
+    """
     model = getattr(cfg.models, role)
     prov = cfg.llm.provider
     if prov == "anthropic":
-        r = _anthropic_client().messages.create(model=model, max_tokens=max(max_tokens, CLAUDE_MIN_MAX_TOKENS), messages=[{"role": "user", "content": prompt}])
+        if cache_prefix:
+            content = [
+                {"type": "text", "text": cache_prefix, "cache_control": {"type": "ephemeral"}},
+                {"type": "text", "text": prompt},
+            ]
+        else:
+            content = prompt
+        r = _anthropic_client().messages.create(model=model, max_tokens=max(max_tokens, CLAUDE_MIN_MAX_TOKENS), messages=[{"role": "user", "content": content}])
         # newer models may lead with a thinking block, so join only the text blocks
         text = "".join(b.text for b in r.content if b.type == "text")
         if not text:

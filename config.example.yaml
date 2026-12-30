@@ -1,5 +1,10 @@
 # Copy to config.yaml and edit.
 cv_path: profile/cv.pdf
+# Several versions of your CV? List them and the best one is chosen for each job from its description.
+# This replaces cv_path. The first is the default. PDFs only. Change one job's CV with `sidekick cv JOB NAME`.
+# cvs:
+#   - {name: backend, path: profile/cv-backend.pdf, use_for: "APIs, data and platform work"}
+#   - {name: manager, path: profile/cv-manager.pdf, use_for: "hiring, coaching and running a team"}
 profile_path: profile/profile.yaml
 
 search:
@@ -9,6 +14,12 @@ search:
   remote_only: true
   min_score: 4          # AI fit score 1-5; only jobs >= this get a cover letter and an application
   max_years_gap: 2      # skip jobs asking for more than (your years of experience + this)
+  # Levels you want by company size. Others score 2 at most. Leave out to turn off.
+  # Choose from: junior, mid, unlevelled, senior, lead, manager, staff, executive
+  # large_company_size: 500   # more employees than this counts as large
+  # levels_small: [mid, unlevelled, senior, lead, manager]
+  # levels_large: [mid, unlevelled]
+  # large_companies: [coinbase]   # overrides when the AI guesses a size wrong; small_companies works too
   blacklist_companies: []
   # min_salary_usd: 100000   # yearly minimum; the AI score takes it into account, jobs are not filtered out by it
   # min_hourly_usd: 50       # the same for contract or hourly jobs

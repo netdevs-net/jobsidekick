@@ -123,15 +123,15 @@ async def apply_all(jobs: list, cfg: Config, profile: dict, limit: int) -> None:
                 db.update(job["id"], status="manual", notes=f"skipped domain {host}; apply yourself")
                 continue
 
-            resume = job.get("resume_path") or str(cfg.cv_file)
+            resume = job.get("resume_path") or str(cfg.cv_file_for(job))
             if not Path(resume).exists():
-                resume = str(cfg.cv_file)
+                resume = str(cfg.cv_file_for(job))
             plan_text = ""
             try:  # read the real form ahead of time (Greenhouse) so the agent only has to type
                 from . import ats
                 from .config import cv_text
 
-                p = ats.plan(job, cfg, profile, cv_text(cfg))
+                p = ats.plan(job, cfg, profile, cv_text(cfg, job))
                 if p:
                     for f in ats.missing(p):
                         if interactive:

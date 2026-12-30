@@ -36,9 +36,11 @@ Or everything unattended except applying: `uv run sidekick daily`, and `uv run s
 | `scan` / `match` / `draft` / `resume` | The pipeline |
 | `add URL...` | Add a job you found by its link; scored like any other |
 | `add-company NAME-OR-URL` | Watch a company's Greenhouse/Lever/Ashby board (found automatically) |
+| `cv [JOB NAME]` | List your CV versions, or change which one a job uses |
 | `review` | Ready jobs, with apply method (form / email / login) |
 | `plan [JOB]` | Preview exactly what would be typed into a Greenhouse form; answer what it can't |
 | `answers [Q A]` | List / save answers to screening questions, reused on every future form |
+| `references` | Your references and who has said yes; `--sheet` prints the list for an employer (only people who said yes) |
 | `email` | Applications by email: Gmail draft with resume attached (or a mailto link). Never sends |
 | `login URL` | Sign in yourself once in the agent's browser; session is kept |
 | `apply` | Browser agent fills web forms; you confirm each Submit |
@@ -57,8 +59,17 @@ Or everything unattended except applying: `uv run sidekick daily`, and `uv run s
 - **⌘K / Ctrl+K**: type a role to *find jobs* (searches every source, then scores what's new), paste a link to *add a job*, search your tracker, or run a step (score, cover letters, prepare picked jobs, sync Gmail, daily routine).
 - **Pick** jobs with the checkbox on any card. `resume`, `email`, `apply` and `manual` then work on your picked jobs only (no picks = everything in the queue).
 - Cards, list view, pipeline board, "apply by hand" queue, funnel and skill-gap insights, saved answers, and an activity timeline (day / week / month / year).
+- **References**: the people who can vouch for you, whether each has said yes, and the message that asks them. Copy a message and send it yourself; “Copy list for employers” includes only people who said yes, never your notes.
 - Click a job for its score reasons, gaps, tailored resume, cover letter and the posting.
 - It cannot submit applications or send email: **Apply** shows the terminal commands, where you confirm each Submit. It binds to 127.0.0.1 and rejects cross-site requests.
+
+### Open it from your other devices
+Open a job and choose Edit cover letter (or Write cover letter, if it has none): Save (or ⌘S) keeps your version, and it is the one copied or used when applying. Or write a comment under it ("shorter, lead with the Kubernetes work") and the AI updates the letter for you to review; nothing is stored until you save.
+
+The dashboard has no password, so it refuses anything that does not come from the same machine. To reach one running on a server through Tailscale, set `JOBSIDEKICK_TAILSCALE_USER` in `.env` to your own Tailscale login, restart it, then run `tailscale serve --bg --https=8443 http://127.0.0.1:8765`. Other people and tagged devices on your tailnet are refused. Do not use `tailscale funnel`, which is public.
+
+## Several versions of your CV
+Keep a different CV for different kinds of work? List them under `cvs` in `config.yaml` (see `config.example.yaml`), each with a name, a PDF and a line on what it is for. `match` reads the job's description, chooses the version that fits its responsibilities, and scores against that one. The cover letter, tailored resume, form answers and attachment for that job all use it. `review` shows the choice, and `sidekick cv JOB NAME` changes it.
 
 ## Funded startups (they tend to hire soon)
 `uv run sidekick funded` reads funding news (TechCrunch, Crunchbase News, Tech.eu, Sifted, Inc42, Tech in Asia, BetaKit), keeps real company raises that fit your search, checks whether the company has a public job board (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee, Personio, Breezy, Workday), and notes any contact address the company publishes on its own site (robots.txt respected). They appear in the web app under **Funded startups**.

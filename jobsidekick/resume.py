@@ -5,7 +5,7 @@ import html
 import json
 import re
 
-from .config import ROOT, Config
+from .config import CV_CHARS, ROOT, Config
 from .llm import complete, extract_json as _json
 
 OUT = ROOT / "data" / "resumes"
@@ -61,7 +61,7 @@ def _check_numbers(data: dict, cv: str) -> list[str]:
 
 def tailor(job: dict, cfg: Config, cv: str) -> dict:
     data = _json(complete(cfg, "write", PROMPT.format(
-        cv=cv[:9000], title=job["title"], company=job["company"], description=job["description"][:5000]), max_tokens=8000))
+        cv=cv[:CV_CHARS], title=job["title"], company=job["company"], description=job["description"][:5000]), max_tokens=8000))
     if not data.get("experience"):
         raise RuntimeError("unparseable resume reply")
     return data

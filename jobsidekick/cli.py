@@ -87,8 +87,8 @@ def scan(query: str = None) -> None:
 @app.command()
 def match(limit: int = 100) -> None:
     """Score new jobs 1-5 against your CV with Claude; keep those at or above min_score."""
-    cfg, profile, cv = C.load(), None, None
-    profile, cv = C.load_profile(cfg), C.cv_text(cfg)
+    cfg = C.load()
+    profile, cv = C.load_profile(cfg), C.cv_texts(cfg) or C.cv_text(cfg)
     for row in db.by_status("new", limit):
         job = dict(row)
         if job["source"] == "linkedin-guest" and len(job["description"]) < 400:
@@ -104,16 +104,16 @@ def match(limit: int = 100) -> None:
             console.print(f"[red]{job['title']}: {e}")
             continue
         keep = r["score"] >= cfg.search.min_score
-        db.update(job["id"], score=r["score"], reasons=r["reasons"], gaps=r["gaps"], req_years=r["req_years"],
+        db.update(job["id"], score=r["score"], reasons=r["reasons"], gaps=r["gaps"], req_years=r["req_years"], cv=r.get("cv"),
                   status="matched" if keep else "skipped")
-        console.print(f"{'[green]✓' if keep else '[dim]✗'} {r['score']} {job['title'][:60]} @ {job['company'][:30]}[/]")
+        console.print(f"{'[green]✓' if keep else '[dim]✗'} {r['score']} {job['title'][:60]} @ {job['company'][:30]}{' · CV: ' + r['cv'] if keep and r.get('cv') else ''}[/]")
 
 
 @app.command()
 def draft() -> None:
     """Write a tailored cover letter for each matched job so you can review it before applying."""
     cfg = C.load()
-    profile, cv = C.load_profile(cfg), C.cv_text(cfg)
+    profile, cvs = C.load_profile(cfg), C.cv_texts(cfg)
     from . import liveness
 
     for row in db.by_status("matched"):
@@ -122,8 +122,42 @@ def draft() -> None:
             db.update(job["id"], status="closed", liveness="closed", notes="posting is no longer open")
             console.print(f"[dim]closed, skipped: {job['title']} @ {job['company']}[/dim]")
             continue
-        db.update(job["id"], cover_letter=matcher.cover_letter(job, cfg, cv, profile), status="ready")
+        if cvs and not cfg.cv_named(job["cv"]):  # scored before you had several CVs, or that version was renamed
+            try:
+                job["cv"] = matcher.pick_cv(job, cfg, cvs)
+            except Exception as e:
+                console.print(f"[red]{job['title']}: {e}")
+                continue
+            db.update(job["id"], cv=job["cv"])
+        letter = job["cover_letter"] or matcher.cover_letter(job, cfg, C.cv_text(cfg, job), profile)  # keep one you wrote yourself
+        db.update(job["id"], cover_letter=letter, status="ready")
         console.print(f"drafted: {job['title']} @ {job['company']}")
+
+
+@app.command("cv")
+def cv_cmd(job_id: str = typer.Argument(None, help="Job id"), name: str = typer.Argument(None, help="CV version to use for it")) -> None:
+    """List your CV versions, or change which one a job uses. A changed job goes back for a new letter and resume."""
+    cfg = C.load()
+    if not cfg.cvs:
+        return console.print("One CV in use. Add a `cvs` list to config.yaml to use several (see config.example.yaml).")
+    if not job_id:
+        for c in cfg.cvs:
+            n = db.conn().execute("SELECT COUNT(*) FROM jobs WHERE cv=? AND status NOT IN ('new','skipped','closed')", (c.name,)).fetchone()[0]
+            missing = "" if (C.ROOT / c.path).exists() else "  [red]file missing[/red]"
+            console.print(f"[bold]{c.name}[/bold]  {c.path}  ({n} jobs){missing}\n  {c.use_for}")
+        return
+    row = db.conn().execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
+    if not row:
+        raise SystemExit("no such job id")
+    if not name:
+        return console.print(f"{row['title']} @ {row['company']}: {row['cv'] or 'not chosen yet'}")
+    c = cfg.cv_named(name)
+    if not c:
+        raise SystemExit(f"no CV called {name}. You have: {', '.join(x.name for x in cfg.cvs)}")
+    if row["status"] not in ("matched", "ready"):
+        raise SystemExit(f"this job is '{row['status']}'; only matched or ready jobs can change CV")
+    db.update(job_id, cv=c.name, cover_letter=None, resume_path=None, status="matched")
+    console.print(f"{row['title']} @ {row['company']} now uses {c.name}. Run `sidekick draft` and `sidekick resume` to rewrite its documents.")
 
 
 @app.command()
@@ -134,13 +168,13 @@ def resume(job_id: str = typer.Option(None, help="Only this job id"), limit: int
         return console.print("resume.enabled is false in config.yaml")
     from . import resume as R
 
-    profile, cv = C.load_profile(cfg), C.cv_text(cfg)
+    profile = C.load_profile(cfg)
     for row in db.only_picked(db.by_status("ready", limit)):
         job = dict(row)
         if (job_id and job["id"] != job_id) or (job["resume_path"] and Path(job["resume_path"]).exists()):
             continue
         try:
-            path, warn = R.make(job, cfg, cv, profile)
+            path, warn = R.make(job, cfg, C.cv_text(cfg, job), profile)
         except Exception as e:
             console.print(f"[red]{job['title']}: {e}")
             continue
@@ -156,7 +190,7 @@ def email(via: str = typer.Option(None, help="gmail | mailto (default from confi
     from . import emailer
 
     cfg = C.load()
-    profile, cv = C.load_profile(cfg), C.cv_text(cfg)
+    profile = C.load_profile(cfg)
     via = via or cfg.email.via
     if via == "auto":
         via = "gmail" if emailer.gmail_ready() else "mailto"
@@ -167,8 +201,8 @@ def email(via: str = typer.Option(None, help="gmail | mailto (default from confi
         job = dict(row)
         if job["method"] != "email" or not job["email"]:
             continue
-        body = matcher.email_body(job, cfg, cv, profile)
-        attach = job["resume_path"] if job["resume_path"] and Path(job["resume_path"]).exists() else str(cfg.cv_file)
+        body = matcher.email_body(job, cfg, C.cv_text(cfg, job), profile)
+        attach = job["resume_path"] if job["resume_path"] and Path(job["resume_path"]).exists() else str(cfg.cv_file_for(job))
         if via == "gmail":
             did = emailer.gmail_draft(emailer.build_message(job, body, profile, attach))
             db.update(job["id"], status="drafted", notes=f"gmail draft {did} to {job['email']}")
@@ -198,11 +232,11 @@ def plan(job_id: str = typer.Argument(None, help="Job id (see `sidekick review`)
     from . import ats, answers
 
     cfg = C.load()
-    profile, cv = C.load_profile(cfg), C.cv_text(cfg)
+    profile = C.load_profile(cfg)
     rows = [r for r in db.by_status("ready") if not job_id or r["id"] == job_id]
     for row in rows:
         job = dict(row)
-        p = ats.plan(job, cfg, profile, cv)
+        p = ats.plan(job, cfg, profile, C.cv_text(cfg, job))
         if not p:
             continue
         t = Table("field", "req", "value", "from", title=f"{job['title']} @ {job['company']}")
@@ -227,6 +261,17 @@ def answers_cmd(question: str = typer.Argument(None), answer: str = typer.Argume
         return console.print("saved")
     for q, a in A.all_saved():
         console.print(f"[bold]{q}[/bold]\n  {a}")
+
+
+@app.command("references")
+def references_cmd(sheet: bool = typer.Option(False, "--sheet", help="Print the list for an employer: only people who said yes")) -> None:
+    """Your references and whether each has said yes. Add and edit them in the dashboard."""
+    from . import references as R
+
+    if sheet:
+        return typer.echo(R.sheet() or "Nobody is marked as having said yes yet.")
+    for r in R.all_saved():
+        typer.echo(f"{r['name']} ({r['kind']}): {R.STATUSES[r['status']]}")
 
 
 @app.command()
@@ -326,9 +371,9 @@ def outreach(job_id: str = typer.Argument(None, help="Job id; default: your top 
     from . import coach
 
     cfg = C.load()
-    profile, cv = C.load_profile(cfg), C.cv_text(cfg)
+    profile = C.load_profile(cfg)
     for job in _pick(job_id, limit):
-        console.print(f"{job['title']} @ {job['company']} -> {coach.outreach(job, cfg, cv, profile)}")
+        console.print(f"{job['title']} @ {job['company']} -> {coach.outreach(job, cfg, C.cv_text(cfg, job), profile)}")
 
 
 @app.command()
@@ -340,7 +385,7 @@ def prep(job_id: str = typer.Argument(..., help="Job id (see `sidekick review`)"
     job = _pick(job_id, 1) or [dict(r) for r in [db.conn().execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()] if r]
     if not job:
         raise SystemExit("no such job id")
-    console.print(f"prep pack: {coach.prep(job[0], cfg, C.cv_text(cfg), C.load_profile(cfg))}")
+    console.print(f"prep pack: {coach.prep(job[0], cfg, C.cv_text(cfg, job[0]), C.load_profile(cfg))}")
 
 
 @app.command()
@@ -468,10 +513,19 @@ def stats() -> None:
 @app.command()
 def review() -> None:
     """List jobs that are ready, best first, with how each one takes applications."""
-    t = Table("score", "title", "company", "how", "source", "why")
-    for r in db.by_status("ready"):
+    cfg = C.load()
+    # Location beats score. A 4 you can drive to is worth more than a 5 that needs a
+    # move, and sorting by score alone buries the local ones among the remote listings.
+    tiers = {0: "local", 1: "remote", 2: "other"}
+    rows = sorted(
+        db.by_status("ready"),
+        key=lambda r: (sources.location_tier(r["location"] or "", cfg), -(r["score"] or 0)),
+    )
+    t = Table("score", "where", "title", "company", "how", "cv", "source", "why")
+    for r in rows:
         how = r["method"] + (f" ({r['email']})" if r["email"] else "") + (" +resume" if r["resume_path"] else "")
-        t.add_row(str(r["score"]), r["title"][:42], r["company"][:22], how, r["source"], (r["reasons"] or "")[:60])
+        tier = tiers[sources.location_tier(r["location"] or "", cfg)]
+        t.add_row(str(r["score"]), tier, r["title"][:42], r["company"][:22], how, r["cv"] or "-", r["source"], (r["reasons"] or "")[:50])
     console.print(t)
 
 

@@ -43,7 +43,7 @@ def conn() -> sqlite3.Connection:
         relevant INTEGER, source TEXT, link TEXT, published REAL, website TEXT, ats TEXT, open_jobs INTEGER DEFAULT 0, contacts TEXT,
         status TEXT DEFAULT 'new', notes TEXT, created REAL)""")
     have = {r[1] for r in c.execute("PRAGMA table_info(jobs)")}
-    for col in ("method", "email", "resume_path", "gaps", "req_years", "liveness", "picked"):  # migrate databases from older versions
+    for col in ("method", "email", "resume_path", "gaps", "req_years", "liveness", "picked", "cv"):  # migrate databases from older versions
         if col not in have:
             c.execute(f"ALTER TABLE jobs ADD COLUMN {col} TEXT")
     for r in c.execute("SELECT id, apply_url, description FROM jobs WHERE method IS NULL").fetchall():

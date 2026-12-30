@@ -536,7 +536,7 @@ def test_hourly_minimum_reaches_the_score_prompt(monkeypatch):
     from jobsidekick.config import Config
 
     prompts = []
-    monkeypatch.setattr(matcher, "complete", lambda cfg, role, prompt, **k: prompts.append(prompt) or '{"score":4}')
+    monkeypatch.setattr(matcher, "complete", lambda cfg, role, prompt, cache_prefix="", **k: prompts.append(cache_prefix) or '{"score":4}')
     job = {"title": "t", "company": "c", "location": "", "salary": "", "description": "d"}
     matcher.score(job, Config(), "cv", {})
     matcher.score(job, Config(search={"min_hourly_usd": 50}), "cv", {})
