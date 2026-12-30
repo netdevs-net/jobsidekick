@@ -39,7 +39,8 @@ class Search(BaseModel):
     # filter, they only sort it to the top of `review`. A job in SF and a job you can
     # drive to both pass; only one of them is a Tuesday you would enjoy.
     locations_priority: list[str] = Field(default_factory=list)
-    min_salary_usd: int | None = None
+    min_salary_usd: int | None = None  # per year; a preference for the AI score, not a hard filter
+    min_hourly_usd: float | None = None  # same, for contract or hourly jobs
     min_score: int = 4
     blacklist_companies: list[str] = Field(default_factory=list)
     max_years_gap: int = 2  # skip jobs asking for more than (your years + this)

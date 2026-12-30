@@ -21,6 +21,8 @@ search:
   # levels_large: [mid, unlevelled]
   # large_companies: [coinbase]   # overrides when the AI guesses a size wrong; small_companies works too
   blacklist_companies: []
+  # min_salary_usd: 100000   # yearly minimum; the AI score takes it into account, jobs are not filtered out by it
+  # min_hourly_usd: 50       # the same for contract or hourly jobs
 
 sources:
   starter_companies: true   # ~40 verified company boards (Greenhouse/Lever/Ashby); add more with `sidekick add-company`

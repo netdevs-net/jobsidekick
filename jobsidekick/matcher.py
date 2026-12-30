@@ -75,6 +75,8 @@ def score(job: db.Job | dict, cfg: Config, cv: str | dict[str, str], profile: di
     levels = bool(cfg.search.levels_small or cfg.search.levels_large)
     level_field = '"level": str, "company_size": "small" | "large" | "unknown", ' if levels else ""
     prefs = cfg.search.model_dump(exclude={"large_company_size", "levels_small", "levels_large", "large_companies", "small_companies"})
+    hourly = ("\nPay: compare contract or hourly jobs with min_hourly_usd, and yearly salaries with min_salary_usd (if set)."
+              if cfg.search.min_hourly_usd is not None else "")
     # Everything above the job is identical for every posting in a run, so it is sent as
     # one cached block: scoring a 400-job queue used to resend the whole CV 400 times.
     # sort_keys because an unsorted dict can reorder between calls, and one reordered key
@@ -85,7 +87,7 @@ CANDIDATE CV:
 {cv_block}
 
 CANDIDATE PREFERENCES:
-{json.dumps(prefs, sort_keys=True)}
+{json.dumps(prefs, sort_keys=True)}{hourly}
 Work authorization / location: {json.dumps(profile.get('location', {}), sort_keys=True)}"""
     prompt = f"""
 JOB:
