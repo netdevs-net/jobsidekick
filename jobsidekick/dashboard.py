@@ -1,6 +1,7 @@
 """Local web app over the tracker: browse, pick, run steps, see the funnel. Binds to 127.0.0.1 only; nothing leaves your machine."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -96,6 +97,8 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/ui/([\w.-]+)", path)
         if m and (UI / m[1]).is_file() and (UI / m[1]).suffix in TYPES:
             return self._send((UI / m[1]).read_bytes(), TYPES[(UI / m[1]).suffix])
+        if path == "/api/version":  # lets a tab that was open during an update notice and reload
+            return self._json({"v": hashlib.sha256(b"".join(p.read_bytes() for p in sorted(UI.iterdir()) if p.is_file())).hexdigest()[:12]})
         if path == "/api/jobs":
             st = q.get("status", [""])[0]
             sql = f"SELECT {LIST_COLS} FROM jobs" + (" WHERE status=?" if st else "") + " ORDER BY COALESCE(score,0) DESC, updated DESC LIMIT 3000"

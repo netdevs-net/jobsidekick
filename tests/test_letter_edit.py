@@ -79,3 +79,19 @@ def test_note_and_failures_reach_the_page(api, ai):
         assert r.status_code == 502 and "incomplete" in r.json()["error"]
     assert api({"text": "x", "feedback": " "}, do="revise").status_code == 400
     assert api({"text": "x", "feedback": "y"}, do="revise", hdr={}).status_code == 403
+
+
+def test_version_changes_with_the_page_files(api, tmp_path, monkeypatch):
+    ui = tmp_path / "ui"
+    ui.mkdir()
+    (ui / "app.js").write_text("1")
+    monkeypatch.setattr(dashboard, "UI", ui)
+    srv = dashboard.serve(0, open_browser=False)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    get = lambda: httpx.get(f"http://127.0.0.1:{srv.server_port}/api/version").json()["v"]
+    before = get()
+    assert before == get()
+    (ui / "app.js").write_text("2")
+    assert get() != before
+    srv.shutdown()
+    srv.server_close()

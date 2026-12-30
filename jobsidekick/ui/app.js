@@ -370,6 +370,15 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'lq') $('[data-act=doadd]').click();
 });
 
+let version;
+async function checkVersion() {
+  let v; try { v = (await get('/api/version')).v; } catch { return; }
+  if (!version) { version = v; return; }
+  const typing = letterDirty() || S.letter?.busy || $('#feedback')?.value.trim() || $('#modal').innerHTML;
+  if (v && v !== version && !typing) location.reload();
+}
+checkVersion(); setInterval(checkVersion, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
 addEventListener('beforeunload', e => { if (letterDirty()) e.preventDefault(); });
 
 load().then(async () => { const r = await get('/api/run'); if (r && r.id && r.status === 'running') { S.run = r; pollRun(); drawRun(); } });
