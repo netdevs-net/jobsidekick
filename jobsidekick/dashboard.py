@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import answers, db, stats
+from . import answers, db, matcher, stats
 from . import config as C
 from .runner import ACTIONS, RUNNER
 
@@ -172,6 +172,20 @@ class Handler(BaseHTTPRequestHandler):
             ready = {"status": "ready"} if rows[0]["status"] == "matched" else {}  # same step as `draft`: it now has a letter
             db.update(self._jid(m[1]), cover_letter=text, **ready)
             return self._json({"ok": True, "text": text})
+        m = re.fullmatch(r"/api/job/([^/]+)/revise", path)
+        if m:  # returns a suggestion only; nothing is stored until you press Save
+            text, feedback = str(body.get("text") or "").strip(), str(body.get("feedback") or "").strip()
+            if not text or not feedback or len(text) > 20_000 or len(feedback) > 4_000:
+                return self._json({"error": "Write a letter and a comment first (comments up to 4,000 characters)."}, 400)
+            rows = _rows("SELECT * FROM jobs WHERE id=?", (self._jid(m[1]),))
+            if not rows:
+                return self._json({"error": "That job is no longer in your list."}, 404)
+            try:
+                cfg = C.load()
+                new, note = matcher.revise_letter(rows[0], cfg, C.cv_text(cfg, rows[0]), C.load_profile(cfg), text, feedback)
+            except (Exception, SystemExit) as e:
+                return self._json({"error": f"The AI could not update the letter: {str(e)[:200]}"}, 502)
+            return self._json({"ok": True, "text": new, "note": note})
         m = re.fullmatch(r"/api/job/([^/]+)/status", path)
         if m:
             if body.get("status") not in STATUSES:

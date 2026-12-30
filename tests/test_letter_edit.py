@@ -3,7 +3,7 @@ import threading
 import httpx
 import pytest
 
-from jobsidekick import dashboard, db
+from jobsidekick import config, dashboard, db, matcher
 
 
 @pytest.fixture
@@ -14,7 +14,7 @@ def api(tmp_path, monkeypatch):
     srv = dashboard.serve(0, open_browser=False)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_port}/api/job/"
-    yield lambda body, jid="a%3A1", hdr={"X-Sidekick": "1"}: httpx.post(f"{base}{jid}/letter", json=body, headers=hdr)
+    yield lambda body, jid="a%3A1", hdr={"X-Sidekick": "1"}, do="letter": httpx.post(f"{base}{jid}/{do}", json=body, headers=hdr)
     srv.shutdown()
     srv.server_close()
 
@@ -51,3 +51,30 @@ def test_writing_the_first_letter_makes_a_matched_job_ready(api):
     db.update("a:1", cover_letter=None, status="matched")
     assert api({"text": "Mine", "was": ""}).status_code == 200
     assert job()["cover_letter"] == "Mine" and job()["status"] == "ready"
+
+
+@pytest.fixture
+def ai(monkeypatch):
+    seen = {"reply": "Dear Acme\n---\nOK"}
+    monkeypatch.setattr(config, "load", lambda: config.Config())
+    monkeypatch.setattr(config, "load_profile", lambda cfg: {"basics": {"full_name": "Me"}})
+    monkeypatch.setattr(config, "cv_text", lambda cfg, job=None: "MY CV")
+    monkeypatch.setattr(matcher, "complete", lambda c, role, prompt, **k: seen.update(prompt=prompt) or seen["reply"])
+    return seen
+
+
+def test_comment_returns_a_suggestion_without_saving(api, ai):
+    r = api({"text": "My unsaved text", "feedback": "Shorter please"}, do="revise")
+    assert r.json() == {"ok": True, "text": "Dear Acme", "note": ""}
+    assert all(x in ai["prompt"] for x in ("My unsaved text", "Shorter please", "MY CV"))
+    assert job()["cover_letter"] == "Dear team"
+
+
+def test_note_and_failures_reach_the_page(api, ai):
+    ai["reply"] = "Dear Acme\n---\nI left out Rust at Google: your CV does not show it."
+    assert "left out Rust" in api({"text": "x", "feedback": "y"}, do="revise").json()["note"]
+    ai["reply"] = "\n---\nOK"
+    r = api({"text": "x", "feedback": "y"}, do="revise")
+    assert r.status_code == 502 and "empty letter" in r.json()["error"]
+    assert api({"text": "x", "feedback": " "}, do="revise").status_code == 400
+    assert api({"text": "x", "feedback": "y"}, do="revise", hdr={}).status_code == 403

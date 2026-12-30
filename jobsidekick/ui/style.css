@@ -156,3 +156,4 @@ textarea:focus,.in:focus{border-color:var(--ink)}
   .main{border-radius:0 0 16px 16px}.inner{padding:18px 16px 40px}h1{font-size:30px}
 }
 #letter{line-height:1.55;resize:vertical;min-height:220px}.letterbar{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}#letterinfo{color:var(--dim);font-size:13px}
+.feedback{margin-top:14px}.feedback label{display:block;font-weight:500;margin-bottom:6px}#feedback{resize:vertical}#feedbackinfo{color:var(--dim);font-size:13px}#letter[readonly]{opacity:.6}
