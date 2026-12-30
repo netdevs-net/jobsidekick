@@ -73,8 +73,9 @@ def test_comment_returns_a_suggestion_without_saving(api, ai):
 def test_note_and_failures_reach_the_page(api, ai):
     ai["reply"] = "Dear Acme\n---\nI left out Rust at Google: your CV does not show it."
     assert "left out Rust" in api({"text": "x", "feedback": "y"}, do="revise").json()["note"]
-    ai["reply"] = "\n---\nOK"
-    r = api({"text": "x", "feedback": "y"}, do="revise")
-    assert r.status_code == 502 and "empty letter" in r.json()["error"]
+    for bad in ("\n---\nOK", "Dear Acme, I was cut o"):
+        ai["reply"] = bad
+        r = api({"text": "x", "feedback": "y"}, do="revise")
+        assert r.status_code == 502 and "incomplete" in r.json()["error"]
     assert api({"text": "x", "feedback": " "}, do="revise").status_code == 400
     assert api({"text": "x", "feedback": "y"}, do="revise", hdr={}).status_code == 403
