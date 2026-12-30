@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import answers, db, matcher, stats
+from . import answers, db, matcher, references, stats
 from . import config as C
 from .runner import ACTIONS, RUNNER
 
@@ -126,6 +126,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(activity(q.get("span", ["week"])[0]))
         if path == "/api/answers":
             return self._json([{"question": a, "answer": b} for a, b in answers.all_saved()])
+        if path == "/api/references":
+            rows = references.all_saved()
+            return self._json({"people": rows, "sheet": references.sheet(rows), "kinds": references.KINDS, "statuses": references.STATUSES})
         if path == "/api/run":
             return self._json(RUNNER.get(q.get("id", [None])[0]) or {})
         m = re.fullmatch(r"/api/job/([^/]+)", path)
@@ -158,6 +161,18 @@ class Handler(BaseHTTPRequestHandler):
             if body.get("question") and body.get("answer"):
                 answers.remember(str(body["question"])[:300], str(body["answer"])[:2000])
             return self._json({"ok": True})
+        if path == "/api/references":
+            try:
+                return self._json({"ok": True, "person": references.save(body, body.get("id"), body.get("updated"))})
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+            except KeyError:
+                return self._json({"error": "That person is no longer in your list."}, 404)
+            except references.Changed:
+                return self._json({"error": "This person was changed somewhere else. Copy your edits, then reopen them."}, 409)
+        m = re.fullmatch(r"/api/references/(\d+)/delete", path)
+        if m:
+            return self._json({"ok": True}) if references.delete(int(m[1])) else self._json({"error": "That person is no longer in your list."}, 404)
         m = re.fullmatch(r"/api/job/([^/]+)/pick", path)
         if m:
             db.update(self._jid(m[1]), picked=1 if body.get("picked") else 0)

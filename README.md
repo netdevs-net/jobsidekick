@@ -40,6 +40,7 @@ Or everything unattended except applying: `uv run sidekick daily`, and `uv run s
 | `review` | Ready jobs, with apply method (form / email / login) |
 | `plan [JOB]` | Preview exactly what would be typed into a Greenhouse form; answer what it can't |
 | `answers [Q A]` | List / save answers to screening questions, reused on every future form |
+| `references` | Your references and who has said yes; `--sheet` prints the list for an employer (only people who said yes) |
 | `email` | Applications by email: Gmail draft with resume attached (or a mailto link). Never sends |
 | `login URL` | Sign in yourself once in the agent's browser; session is kept |
 | `apply` | Browser agent fills web forms; you confirm each Submit |
@@ -58,6 +59,7 @@ Or everything unattended except applying: `uv run sidekick daily`, and `uv run s
 - **⌘K / Ctrl+K**: type a role to *find jobs* (searches every source, then scores what's new), paste a link to *add a job*, search your tracker, or run a step (score, cover letters, prepare picked jobs, sync Gmail, daily routine).
 - **Pick** jobs with the checkbox on any card. `resume`, `email`, `apply` and `manual` then work on your picked jobs only (no picks = everything in the queue).
 - Cards, list view, pipeline board, "apply by hand" queue, funnel and skill-gap insights, saved answers, and an activity timeline (day / week / month / year).
+- **References**: the people who can vouch for you, whether each has said yes, and the message that asks them. Copy a message and send it yourself; “Copy list for employers” includes only people who said yes, never your notes.
 - Click a job for its score reasons, gaps, tailored resume, cover letter and the posting.
 - It cannot submit applications or send email: **Apply** shows the terminal commands, where you confirm each Submit. It binds to 127.0.0.1 and rejects cross-site requests.
 
