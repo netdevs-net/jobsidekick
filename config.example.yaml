@@ -14,8 +14,9 @@ search:
   remote_only: true
   min_score: 4          # AI fit score 1-5; only jobs >= this get a cover letter and an application
   max_years_gap: 2      # skip jobs asking for more than (your years of experience + this)
-  # Levels you want by company size (small = up to about 500 people). Others score 2 at most. Leave out to turn off.
+  # Levels you want by company size. Others score 2 at most. Leave out to turn off.
   # Choose from: junior, mid, unlevelled, senior, lead, manager, staff, executive
+  # large_company_size: 500   # more employees than this counts as large
   # levels_small: [mid, unlevelled, senior, lead, manager]
   # levels_large: [mid, unlevelled]
   # large_companies: [coinbase]   # overrides when the AI guesses a size wrong; small_companies works too

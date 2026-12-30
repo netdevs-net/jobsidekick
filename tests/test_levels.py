@@ -36,3 +36,7 @@ def test_off_by_default(monkeypatch):
 def test_unknown_level_is_an_error(monkeypatch):
     with pytest.raises(RuntimeError, match="unknown level"):
         run(monkeypatch, "wizard", "large")
+
+
+def test_size_line_is_yours_to_set(monkeypatch):
+    assert "more than about 100 employees" in run(monkeypatch, "mid", "large", search={**RULE, "large_company_size": 100})[1]

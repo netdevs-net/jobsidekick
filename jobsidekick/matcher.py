@@ -46,7 +46,7 @@ Also judge the job's level and the company's size; do not let either change the 
 level: junior; mid (intermediate, engineer II); unlevelled (no level in the title, or "all levels"); senior (senior, engineer III);
 lead (tech lead, founding engineer); manager (engineering manager, including senior manager); staff (staff, principal, architect,
 distinguished); executive (head of, director, VP). Go by the title; when one posting covers several levels, use the lowest.
-company_size: "large" if the company has more than about 500 employees, "small" if fewer, "unknown" if you cannot tell.
+company_size: "large" if the company has more than about {n} employees, "small" if fewer, "unknown" if you cannot tell.
 """
 
 
@@ -74,7 +74,7 @@ def score(job: db.Job | dict, cfg: Config, cv: str | dict[str, str], profile: di
     pick_field = '"cv": str (name of the chosen CV version), ' if many else ""
     levels = bool(cfg.search.levels_small or cfg.search.levels_large)
     level_field = '"level": str, "company_size": "small" | "large" | "unknown", ' if levels else ""
-    prefs = cfg.search.model_dump(exclude={"levels_small", "levels_large", "large_companies", "small_companies"})
+    prefs = cfg.search.model_dump(exclude={"large_company_size", "levels_small", "levels_large", "large_companies", "small_companies"})
     # Everything above the job is identical for every posting in a run, so it is sent as
     # one cached block: scoring a 400-job queue used to resend the whole CV 400 times.
     # sort_keys because an unsorted dict can reorder between calls, and one reordered key
@@ -98,7 +98,7 @@ Description:
 
 Score 1-5: 5 = strong fit on role, seniority, skills, remote and location eligibility;
 3 = partial; 1 = wrong role or ineligible (e.g. region-locked to somewhere the candidate cannot work).
-{pick}{LEVEL_RULE if levels else ""}Break the posting into its key requirements, weight each (importance 1-3) and say whether the CV shows it.
+{pick}{LEVEL_RULE.format(n=cfg.search.large_company_size) if levels else ""}Break the posting into its key requirements, weight each (importance 1-3) and say whether the CV shows it.
 Reply with JSON only:
 {{{pick_field}{level_field}"score": int, "reasons": "one or two sentences", "red_flags": "or empty",
   "required_years": int or null (minimum years of experience the posting asks for),
