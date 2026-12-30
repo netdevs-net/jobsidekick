@@ -263,6 +263,17 @@ def answers_cmd(question: str = typer.Argument(None), answer: str = typer.Argume
         console.print(f"[bold]{q}[/bold]\n  {a}")
 
 
+@app.command("references")
+def references_cmd(sheet: bool = typer.Option(False, "--sheet", help="Print the list for an employer: only people who said yes")) -> None:
+    """Your references and whether each has said yes. Add and edit them in the dashboard."""
+    from . import references as R
+
+    if sheet:
+        return typer.echo(R.sheet() or "Nobody is marked as having said yes yet.")
+    for r in R.all_saved():
+        typer.echo(f"{r['name']} ({r['kind']}): {R.STATUSES[r['status']]}")
+
+
 @app.command()
 def dashboard(port: int = 8765, open_browser: bool = typer.Option(True, "--open/--no-open")) -> None:
     """Open the local web dashboard (127.0.0.1 only) to browse, filter and update your jobs."""

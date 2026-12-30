@@ -11,6 +11,7 @@ const I = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>', check: '<path d="M5 12l5 5 9-10"/>', grid: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', filter: '<path d="M4 6h16M7 12h10M10 18h4"/>', bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', file: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>', copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/>',
+  people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.8a3.5 3.5 0 010 6.4M18 14.2a6.5 6.5 0 013.5 5.8"/>',
   sync: '<path d="M20 11a8 8 0 00-14-4L4 9M4 4v5h5M4 13a8 8 0 0014 4l2-2M20 20v-5h-5"/>', ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
 };
 const ic = (n, c = '') => `<svg viewBox="0 0 24 24" class="${c}">${I[n] || ''}</svg>`;
@@ -26,8 +27,8 @@ const get = url => fetch(url).then(r => r.json());
 const S = { view: 'home', tab: 'overview', jobs: [], stats: { by_status: {}, gaps: [], by_source: [], by_method: [] }, profile: {}, settings: {}, answers: [], act: null, span: 'week',
   mode: 'grid', q: '', fStatus: '', fHow: '', fScore: 0, onlyPicked: false, source: '', shown: 60, run: null, pal: null };
 
-const NAV = [['home', 'Home', 'home'], ['jobs', 'All jobs', 'jobs'], ['queue', 'Ready to apply', 'queue'], ['pipeline', 'Pipeline', 'board'], ['leads', 'Funded startups', 'bolt'], ['manual', 'Apply by hand', 'hand'], ['insights', 'Insights', 'chart'], ['answers', 'Saved answers', 'chat']];
-const TITLES = { home: 'Home', jobs: 'All jobs', queue: 'Ready to apply', pipeline: 'Pipeline', leads: 'Funded startups', manual: 'Apply by hand', insights: 'Insights', answers: 'Saved answers', settings: 'Settings', commands: 'Commands', source: 'Source' };
+const NAV = [['home', 'Home', 'home'], ['jobs', 'All jobs', 'jobs'], ['queue', 'Ready to apply', 'queue'], ['pipeline', 'Pipeline', 'board'], ['leads', 'Funded startups', 'bolt'], ['manual', 'Apply by hand', 'hand'], ['insights', 'Insights', 'chart'], ['answers', 'Saved answers', 'chat'], ['references', 'References', 'people']];
+const TITLES = { home: 'Home', jobs: 'All jobs', queue: 'Ready to apply', pipeline: 'Pipeline', leads: 'Funded startups', manual: 'Apply by hand', insights: 'Insights', answers: 'Saved answers', references: 'References', settings: 'Settings', commands: 'Commands', source: 'Source' };
 
 /* ---------- data ---------- */
 async function load(which) {
@@ -153,6 +154,16 @@ async function vAnswers() {
   <div class="kv" style="grid-template-columns:1fr"><input class="in" id="aq" placeholder="Question, e.g. Why do you want to work here?"><textarea id="aa" rows="3" placeholder="Your answer"></textarea><div><button class="btn primary" data-act="saveanswer">Save answer</button></div></div>
   <div style="margin-top:18px">${S.answers.map(a => `<div class="qa"><b>${esc(a.question)}</b><span>${esc(a.answer)}</span></div>`).join('') || '<div class="empty">No saved answers yet. They are also saved when you answer a question while applying.</div>'}</div>`;
 }
+const REF_PILL = { not_asked: 'gray', asked: 'orange', confirmed: 'green', declined: 'red' };
+async function vReferences() {
+  const R = S.refs = await get('/api/references'), yes = R.people.filter(p => p.status === 'confirmed').length;
+  const card = p => `<article class="jcard" data-ref="${p.id}" tabindex="0" role="button" aria-label="Open ${esc(p.name)}"><header>${avatar(p.name)}<div class="right"><span class="pill ${REF_PILL[p.status]}">${esc(R.statuses[p.status])}</span></div></header>
+    <h3 style="min-height:0">${esc(p.name)}</h3><div class="role" style="white-space:normal">${esc(p.company)}</div>
+    <div class="contact"><div>${esc(p.email || 'No email')}</div><div>${esc(p.phone || 'No phone')}</div></div><span class="go">${ic('arrow')}</span></article>`;
+  return header('References') + `<div class="sec"><h2>${yes} of ${R.people.length} said yes</h2><div class="tools"><button class="btn" data-act="copysheet" ${yes ? '' : 'disabled title="Mark someone as “Said yes” first"'}>${ic('copy')} Copy list for employers</button><button class="btn primary" data-act="newref">${ic('plus')} Add person</button></div></div>
+  <p style="color:var(--ink2);max-width:760px;margin:0 0 16px">Open a person to copy the message that asks them. JobSidekick never contacts anyone. The list for employers includes only people who said yes, and leaves out your notes.</p>
+  ${R.people.length ? Object.entries(R.kinds).map(([k, l]) => { const ps = R.people.filter(p => p.kind === k); return ps.length ? `<div class="sec"><h2>${esc(l)}</h2></div><div class="grid">${ps.map(card).join('')}</div>` : ''; }).join('') : '<div class="empty"><b>No references yet</b>Add the people who can vouch for your work.</div>'}`;
+}
 function vSettings() {
   const s = S.settings;
   return header('Settings') + `<div class="sec"><h2>Current setup</h2><small style="color:var(--dim)">Edit config.yaml to change these.</small></div><dl class="kv">
@@ -176,7 +187,7 @@ async function vLeads() {
   <p style="color:var(--ink2);max-width:760px;margin:0 0 16px">From public funding news. We only show a contact when the company publishes it on its own site, and outreach is written as a draft for you to check and send yourself.</p>
   ${L.length ? `<div class="grid">${L.map(card).join('')}</div>` : '<div class="empty"><b>No startups yet</b>Press “Find funded startups” (or run <code>uv run sidekick funded</code>).</div>'}`;
 }
-const VIEWS = { leads: vLeads, home: vHome, jobs: vJobs, queue: vQueue, pipeline: vPipeline, manual: vManual, insights: vInsights, answers: vAnswers, settings: vSettings, commands: vCommands, source: vJobs };
+const VIEWS = { leads: vLeads, home: vHome, jobs: vJobs, queue: vQueue, pipeline: vPipeline, manual: vManual, insights: vInsights, answers: vAnswers, references: vReferences, settings: vSettings, commands: vCommands, source: vJobs };
 
 /* ---------- shell ---------- */
 function sidebar() {
@@ -200,6 +211,7 @@ function go(view, extra = {}) { Object.assign(S, { view, shown: 60, q: '', fStat
 
 /* ---------- drawer ---------- */
 async function openJob(id) {
+  if (!mayLeaveRef()) return; S.ref = null;
   const j = await get('/api/job/' + encodeURIComponent(id)); if (!j.id) return;
   let gaps = []; try { gaps = JSON.parse(j.gaps || '[]'); } catch { }
   const sts = S.stats.statuses.map(s => `<option ${s === j.status ? 'selected' : ''}>${s}</option>`).join('');
@@ -248,7 +260,52 @@ async function saveLetter() {
   if (r.ok && box.value === sent) box.value = r.text;
   letterState(r.ok ? (letterDirty() ? '' : 'Saved') : r.error);
 }
-const closeDrawer = () => { if (!mayLeaveLetter()) return; S.letter = null; $('#drawer').innerHTML = ''; };
+/* ---------- references drawer ---------- */
+const REF_FIELDS = ['name', 'company', 'relationship', 'email', 'phone', 'kind', 'status', 'subject', 'message', 'notes'];
+const refValues = () => Object.fromEntries(REF_FIELDS.map(f => [f, $('#rf-' + f).value]));
+const refDirty = () => !!(S.ref && $('#rf-name') && REF_FIELDS.some(f => $('#rf-' + f).value !== S.ref.saved[f]));
+const mayLeaveRef = () => !refDirty() || confirm('Leave without saving your changes to this person?');
+function openRef(p) {
+  if (!mayLeaveLetter() || !mayLeaveRef()) return;
+  const R = S.refs, isNew = !p; p = p || { kind: 'professional', status: 'not_asked' };
+  const text = (f, l, ph = '') => `<div class="blk"><h5><label for="rf-${f}">${l}</label></h5><input class="in" id="rf-${f}" data-rf autocomplete="off" placeholder="${esc(ph)}"></div>`;
+  const area = (f, l, rows, ph) => `<h5><label for="rf-${f}">${l}</label></h5><textarea id="rf-${f}" data-rf rows="${rows}" spellcheck="true" placeholder="${esc(ph)}"></textarea>`;
+  const pick = (f, l, o) => `<div class="blk"><h5><label for="rf-${f}">${l}</label></h5><select class="in" id="rf-${f}" data-rf>${Object.entries(o).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></div>`;
+  $('#drawer').innerHTML = `<div class="scrim" data-close></div><aside class="drawer"><button class="xbtn" data-close aria-label="Close">${ic('x')}</button><h2 style="margin-top:0">${isNew ? 'Add a reference' : esc(p.name)}</h2>
+  ${pick('status', 'Have they said yes?', R.statuses)}
+  ${text('subject', 'Email subject', 'Only needed if you ask by email')}
+  <div class="blk">${area('message', 'Message asking them', 9, 'Hi … Would you be comfortable being a reference for me?')}<div class="letterbar"><button class="btn small" data-act="copyrefmsg">${ic('copy')} Copy message</button><button class="btn small" data-act="copyrefsubject">${ic('copy')} Copy subject</button></div></div>
+  ${text('name', 'Name')}${text('company', 'Job title and company')}${text('relationship', 'How you know them')}${text('email', 'Email')}${text('phone', 'Phone')}${pick('kind', 'Type', R.kinds)}
+  <div class="blk">${area('notes', 'Private notes', 3, 'Never included in the list for employers')}</div>
+  <div class="letterbar" style="position:sticky;bottom:-24px;background:var(--panel);padding:12px 0"><button class="btn small primary" data-act="saveref">Save</button>${isNew ? '' : '<button class="btn small" data-act="deleteref">Delete</button>'}<span id="refinfo" role="status" style="color:var(--dim);font-size:13px"></span></div></aside>`;
+  S.letter = null; S.ref = { id: p.id, updated: p.updated, saved: Object.fromEntries(REF_FIELDS.map(f => [f, p[f] || ''])) };
+  REF_FIELDS.forEach(f => { $('#rf-' + f).value = S.ref.saved[f]; }); refState();
+}
+function refState(msg) {
+  const v = refValues(); $('[data-act=saveref]').disabled = !refDirty() || !v.name.trim() || !!S.ref.busy;
+  $('[data-act=copyrefmsg]').disabled = !v.message.trim(); $('[data-act=copyrefsubject]').disabled = !v.subject.trim();
+  $('#refinfo').textContent = msg || (refDirty() ? 'Not saved' : '');
+}
+async function saveRef() {
+  const s = S.ref; if (!s || s.busy || !refDirty() || !$('#rf-name').value.trim()) return;
+  const sent = refValues(); s.busy = true; refState('Saving…');
+  let r; try { r = await post('/api/references', { ...sent, id: s.id, updated: s.updated }); } catch { r = { error: 'Could not reach JobSidekick. Your text is still here.' }; }
+  s.busy = false; if (r.ok) { s.id = r.person.id; s.updated = r.person.updated; if (S.view === 'references') draw(); }
+  if (S.ref !== s || !$('#rf-name')) return;
+  if (r.ok) REF_FIELDS.forEach(f => { s.saved[f] = r.person[f]; const el = $('#rf-' + f); if (el.value === sent[f]) el.value = r.person[f]; });
+  refState(r.ok ? (refDirty() ? '' : 'Saved') : r.error);
+}
+async function deleteRef() {
+  const s = S.ref; if (!s || s.busy || !confirm(`Delete ${s.saved.name} from your references? This cannot be undone.`)) return;
+  let r; try { r = await post(`/api/references/${s.id}/delete`); } catch { r = { error: 'Could not reach JobSidekick.' }; }
+  if (!r.ok) return refState(r.error);
+  S.ref = null; $('#drawer').innerHTML = ''; draw();
+}
+async function copyFrom(btn, text) {
+  let ok = true; try { await navigator.clipboard.writeText(text); } catch { ok = false; }
+  btn.innerHTML = ok ? ic('check') + ' Copied' : 'Could not copy';
+}
+const closeDrawer = () => { if (!mayLeaveLetter() || !mayLeaveRef()) return; S.letter = null; S.ref = null; $('#drawer').innerHTML = ''; };
 
 /* ---------- palette (⌘K) ---------- */
 function palItems(q) {
@@ -330,6 +387,13 @@ document.addEventListener('click', async e => {
   if (act === 'saveletter') return saveLetter();
   if (act === 'undoletter') return undoLetter();
   if (act === 'reviseletter') return reviseLetter();
+  if (act === 'newref') return openRef();
+  if (act === 'saveref') return saveRef();
+  if (act === 'deleteref') return deleteRef();
+  if (act === 'copyrefmsg') return copyFrom(t.closest('[data-act]'), $('#rf-message').value);
+  if (act === 'copyrefsubject') return copyFrom(t.closest('[data-act]'), $('#rf-subject').value);
+  if (act === 'copysheet') return copyFrom(t.closest('[data-act]'), S.refs.sheet);
+  const rf = t.closest('[data-ref]'); if (rf) return openRef(S.refs.people.find(p => p.id === +rf.dataset.ref));
   if (act === 'prep') { closeModal(); return run('prepare'); }
   if (act === 'saveanswer') { const q = $('#aq').value.trim(), a = $('#aa').value.trim(); if (q && a) { await post('/api/answers', { question: q, answer: a }); draw(); } return; }
   if (t.closest('[data-close]')) return closeDrawer();
@@ -348,6 +412,7 @@ document.addEventListener('click', async e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'letter' || t.id === 'feedback') return letterState();
+  if (t.hasAttribute('data-rf')) return refState();
   if (t.id === 'pq') { S.pal.i = 0; return palDraw(); }
   if (t.id === 'q') { S.q = t.value; S.shown = 60; return draw(); }
   if (t.id === 'fScore') { S.fScore = +t.value; return draw(); }
@@ -359,6 +424,8 @@ document.addEventListener('input', e => {
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return S.pal ? closePalette() : openPalette(); }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's' && S.letter) { e.preventDefault(); return saveLetter(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's' && S.ref) { e.preventDefault(); return saveRef(); }
+  if (e.key === 'Enter' && e.target.matches('[data-ref]')) return e.target.click();
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && e.target.id === 'feedback') { e.preventDefault(); return reviseLetter(); }
   if (e.key === 'Escape') { if (S.pal) closePalette(); else if ($('#modal').innerHTML) closeModal(); else closeDrawer(); }
   if (S.pal && ['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) {
@@ -374,12 +441,12 @@ let version;
 async function checkVersion() {
   let v; try { v = (await get('/api/version')).v; } catch { return; }
   if (!version) { version = v; return; }
-  const typing = letterDirty() || S.letter?.busy || $('#feedback')?.value.trim() || $('#modal').innerHTML;
+  const typing = letterDirty() || refDirty() || S.ref?.busy || S.letter?.busy || $('#feedback')?.value.trim() || $('#modal').innerHTML;
   if (v && v !== version && !typing) location.reload();
 }
 checkVersion(); setInterval(checkVersion, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
-addEventListener('beforeunload', e => { if (letterDirty()) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (letterDirty() || refDirty()) e.preventDefault(); });
 
 load().then(async () => { const r = await get('/api/run'); if (r && r.id && r.status === 'running') { S.run = r; pollRun(); drawRun(); } });
 })();
