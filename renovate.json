@@ -1,6 +1,33 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended"
+  "description": "Opens the dependency update PRs for this repo. Nothing merges or deploys by itself.",
+  "extends": ["config:recommended", ":semanticCommitsDisabled"],
+  "timezone": "America/Los_Angeles",
+  "schedule": ["before 7am on monday"],
+  "commitMessagePrefix": "deps:",
+  "labels": ["dependencies"],
+  "minimumReleaseAge": "3 days",
+  "lockFileMaintenance": {
+    "description": "Refreshes uv.lock as a whole once a week, including packages that other packages pull in",
+    "enabled": true,
+    "schedule": ["before 7am on monday"]
+  },
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["dependencies", "security"]
+  },
+  "osvVulnerabilityAlerts": true,
+  "packageRules": [
+    {
+      "description": "One weekly PR for small Python and workflow updates",
+      "matchManagers": ["pep621", "github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "groupName": "weekly updates"
+    },
+    {
+      "description": "Major versions wait for a tick on the dependency dashboard issue",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    }
   ]
 }
